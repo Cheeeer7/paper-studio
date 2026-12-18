@@ -9,8 +9,26 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  build:
+  preflight:
     if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.status.outputs.build }}
+    steps:
+      - id: status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name')
+          if grep -Fxq -- "$GITHUB_REF_NAME" <<< "$tags"; then
+            echo 'A release already exists. Leaving its assets unchanged.'
+            echo 'build=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'build=true' >> "$GITHUB_OUTPUT"
+          fi
+  build:
+    needs: preflight
+    if: needs.preflight.outputs.build == 'true'
     runs-on: windows-latest
     timeout-minutes: 100
     steps:
@@ -30,6 +48,7 @@ jobs:
       - name: Build and verify a clean offline installation
         shell: pwsh
         run: |
+          $env:TEMP=$env:TMP=$env:TMPDIR=$env:RUNNER_TEMP
           $env:PLAYWRIGHT_PATH=(Resolve-Path tools/ci/node_modules/playwright).Path
           & ./tools/bootstrap.ps1 -Release
       - run: pwsh -NoProfile -File tools/ci/test.ps1

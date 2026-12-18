@@ -12,6 +12,10 @@ try {
  $env:CODEX_API_KEY=$null; $env:OPENAI_API_KEY=$null; $env:CODEX_AUTH_JSON=$null
  $scratch=Join-Path $root ('.qa/public-check-'+[guid]::NewGuid().ToString('N'))
  [void][IO.Directory]::CreateDirectory($scratch)
+ # A runner's account TEMP can be an 8.3 alias. The application canonicalizes
+ # the library path, so give it and every fixture the same resolved temp root.
+ $env:TEMP=$env:TMP=$env:TMPDIR=(& $python -B -c 'from pathlib import Path;import sys;print(Path(sys.argv[1]).resolve())' $scratch)
+ if($LASTEXITCODE -or !(Test-Path -LiteralPath $env:TEMP)){throw 'Cannot resolve isolated test directory'}
  $env:PAPERSTUDIO_DATA_DIR=Join-Path $scratch 'no-library'
  $env:CODEX_HOME=Join-Path $scratch 'no-account'
  $env:LOCALAPPDATA=Join-Path $scratch 'profile'
