@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 410" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="sky" x2=".18" y2="1"><stop stop-color="#689c98"/><stop offset=".52" stop-color="#c4d5b7"/><stop offset="1" stop-color="#f4d9b0"/></linearGradient>
+ <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#518b81"/><stop offset="1" stop-color="#acc3a1"/></linearGradient>
+ <linearGradient id="near" x2=".12" y2="1"><stop stop-color="#22635a"/><stop offset="1" stop-color="#0e3737"/></linearGradient>
+ <filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".61" numOctaves="3" stitchTiles="stitch"/></filter>
+ <path id="pine" d="M0 0l-3 11h1l-3 6h2l-4 8h2l-4 8h3l-5 9h10v5h2v-5h10l-5-9h3l-5-8h2l-4-8h2l-3-6h1Z"/>
+ <g id="grove"><use href="#pine" transform="translate(3 12) scale(.68)"/><use href="#pine" x="15"/><use href="#pine" transform="translate(28 6) scale(.94)"/><use href="#pine" transform="translate(41 18) scale(.52)"/><use href="#pine" transform="translate(51 10) scale(.79)"/><use href="#pine" transform="translate(66 3) scale(1.02)"/></g>
+ <g id="stands"><use href="#grove"/><use href="#grove" transform="translate(70 5) scale(.94)"/><use href="#grove" transform="translate(141 -6) scale(1.16)"/><use href="#grove" transform="translate(224 9) scale(.9)"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h1440v410H0z"/><circle cx="1100" cy="113" r="58" fill="#ffe7b7"/>
+<path fill="#98b7a4" d="M0 220L620 120l62 4 79-32 76 21 35-7 107 52 32-9 40-21 26 4 49-31 50 8 61-40 48 11 110-54 45 11v373H0z"/>
+<path fill="url(#mist)" d="M0 140L690 79l42 25 25 4 53 35 65-5 55 22 77 35 45-20 57-9 85-29 78-4 95-29 73-6v312H0z"/>
+<path fill="#427c71" d="M0 80L700 140Q880 146 1039 246Q1184 177 1260 175T1440 121V410H0z"/>
+<path fill="#78a398" d="M680 204Q946 213 1046 242T1440 165V410H680z"/>
+<path fill="#24635a" d="M1440 129Q1360 146 1285 197T1090 269T825 311V410H1440z"/>
+<path fill="#c5c9a3" d="M958 234C1143 266 1010 263 951 301S1242 315 1361 410H1200C1148 348 825 339 913 298S1109 263 958 234"/>
+<g fill="#20584f"><use href="#stands" transform="translate(1120 247) rotate(-21) scale(.59)"/><use href="#stands" transform="translate(1270 185) rotate(-14) scale(.66)"/></g>
+<path fill="url(#near)" d="M0 116L696 188Q779 202 872 276T1106 376L1205 410H0zM1440 236Q1313 264 1135 410H1440z"/>
+<g fill="#103f3b"><use href="#stands" transform="translate(727 177) rotate(24) scale(1.22)"/><use href="#stands" transform="translate(1240 316) rotate(-20) scale(1.19)"/></g>
+<path fill="#103f3b" d="M0 219L763 239L1118 410H0ZM1178 410L1440 277V410Z"/>
+<g fill="#092f30"><use href="#stands" transform="translate(1302 278) scale(2.3 3.3)"/><use href="#pine" transform="translate(1400 116) scale(3.1 6.8)"/><use href="#pine" transform="translate(1344 201) scale(2.5 4.9)"/></g>
+<path d="M955 83q10-3 15 5q5-9 16-9m-76 1q7-2 11 3q4-6 12-7m42-17q5 0 9 4q4-6 10-6" fill="none" stroke="#375e58" stroke-width="2" stroke-linecap="round"/>
+<path filter="url(#paper)" opacity=".11" d="M0 0h1440v410H0z"/></svg>

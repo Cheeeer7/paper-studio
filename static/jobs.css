@@ -1,0 +1,57 @@
+#tasks{position:relative;min-width:34px}#tasks>span{position:absolute;right:-1px;top:-1px;padding:1px 4px;background:var(--accent);color:var(--card);font:600 10px/14px "Segoe UI";border-radius:8px}
+#tasks.has-error{color:#ad6326}#jobs,#report{font-size:14px;overscroll-behavior:contain;letter-spacing:0}
+#jobs[open],#report[open]{animation:jobappear .19s ease-out}
+@keyframes jobappear{from{transform:translateY(-5px);opacity:.35}to{transform:none;opacity:1}}
+#jobs h2,#report h2{letter-spacing:0;font-size:18px}
+.job-tools,.job-line,#report footer,#job-choices label{display:flex;align-items:center;gap:8px}
+.job-tools,.job-line{justify-content:space-between}
+#jobs select,#report select{font:inherit;color:var(--ink);background:var(--fill);padding:6px;border:0;border-radius:8px}
+#jobs .job-tools{font-size:13px;color:var(--muted)}
+#jobs #job-add,.job-line button{color:var(--accent);font-size:13px}
+#job-start{background:var(--accent);color:var(--card);padding-inline:18px}
+#jobs button:disabled,#report button:disabled{cursor:default;opacity:.45}
+#job-choices{max-height:28vh;overflow:auto;margin:8px 0 12px}
+#job-choices label{padding:10px 2px;cursor:pointer;line-height:1.55}
+#job-choices label:hover{color:var(--accent)}#job-choices input{accent-color:var(--accent);width:16px;height:16px;flex:none}
+#job-choices label span,.job-line strong,#report .dialoghead h2{flex:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.job-row{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.job-row progress{appearance:none;border:none;width:100%;height:4px;display:block;margin:8px 0;border-radius:6px;overflow:hidden;background:var(--fill)}
+.job-row progress::-webkit-progress-bar{background:var(--fill)}.job-row progress::-webkit-progress-value{background:var(--accent);transition:none}
+.job-row.interrupted progress::-webkit-progress-value{background:#bd763b}
+.job-row p,#job-message{margin:7px 0 0;font:13px/1.7 "Microsoft YaHei UI",sans-serif;color:var(--muted)}
+#jobs .job-row .job-line:first-child{gap:2px}
+#jobs .job-row .job-line:first-child strong{flex:1 1 90px;display:-webkit-box;white-space:normal;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.55}
+#jobs .job-row button{flex:none;padding:5px 8px;min-width:34px;min-height:34px}
+#jobs .job-row button:last-child{color:var(--muted)}
+#jobs .page-track{margin:12px 0 7px}#jobs .page-track progress{margin:0;height:6px}
+#jobs .job-disclosure summary{display:flex;align-items:center;gap:14px;min-height:33px;list-style:none;cursor:pointer;color:var(--muted);font-size:12.5px;line-height:1.45;font-variant-numeric:tabular-nums;border-radius:7px}
+.job-disclosure summary::-webkit-details-marker{display:none}.job-disclosure summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.job-count{color:var(--accent);font-weight:600}.job-stage,.job-pending{display:inline-flex;align-items:center;gap:6px}
+.job-pending:before,.job-row.receiving .job-stage:before{content:'';width:6px;height:6px;border-radius:50%;background:#ca882e;flex:none}
+.job-row.receiving .job-stage:before{background:#4285c9;animation:jobpulse 1.8s ease-in-out infinite}
+@keyframes jobpulse{50%{opacity:.4}}.job-chevron{margin-left:auto;flex:none;width:14px;height:14px;transition:transform .16s ease-out}.job-disclosure[open] .job-chevron{transform:rotate(90deg)}
+#jobs .job-breakdown{display:grid;gap:4px;margin:4px 0 9px;padding:10px 12px;border-radius:10px;background:var(--fill);overflow-wrap:anywhere;color:var(--muted);font-size:14px;line-height:1.6}
+#jobs .job-breakdown small{font-size:12px}.job-row.interrupted .job-stage{color:#bc7131}
+.job-row .job-preview{margin-top:4px;color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+#jobs .job-history{display:flex;align-items:center;justify-content:space-between;width:100%;border-top:1px solid var(--line);border-radius:0;color:var(--muted);padding:14px 0 1px;font-size:13px;margin:14px 0 0;min-height:36px}
+#jobs .job-history:after{content:'';height:6px;width:6px;transform:rotate(45deg);border-right:1.5px solid;border-top:1.5px solid;margin-right:6px}
+#jobs .job-history[aria-expanded=true]:after{transform:rotate(135deg)}#jobs .job-complete{margin-top:6px;padding-top:6px;border:0}
+#job-message:empty{display:none}
+@media(max-width:480px){#jobs .job-tools{flex-wrap:wrap}#jobs .job-disclosure summary{gap:10px;font-size:12px;min-height:40px}#jobs .job-row button{min-width:38px;min-height:40px}#jobs .page-bands{gap:1.5px}}
+@media(max-width:360px){#jobs .job-disclosure summary{gap:6px;flex-wrap:wrap}#jobs .job-row button{min-width:32px;padding:4px 6px}}
+@media(prefers-reduced-motion:reduce){.job-row.receiving .job-stage:before{animation:none}.job-chevron{transition:none}}
+[data-motion=reduce] .job-row.receiving .job-stage:before{animation:none}
+#report{padding:0;width:min(1380px,96vw);max-width:96vw;height:92dvh;max-height:92dvh;background:var(--card)}
+#report[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#report .dialoghead,#report footer{margin:0;padding:12px 18px;gap:10px}
+#report footer{border-top:1px solid var(--line)}#job-copy{margin-left:auto}
+#report footer button{font-size:13px;color:var(--accent)}
+.report-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);min-height:0;border-top:1px solid var(--line)}
+.report-body article,.report-body section{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.report-body article{padding:24px 30px;font-size:16px;line-height:1.95;overflow-wrap:anywhere}
+.report-body article p{margin:0 0 1em}.report-body article h2{margin:1em 0 .5em;line-height:1.55}
+.report-body article h2:first-child{margin-top:0}
+.report-body section{background:var(--bg);padding:12px}.report-body img{width:100%;display:block;box-shadow:var(--shadow)}.report-body pre{white-space:pre-wrap;font:16px/1.8 Georgia,serif}
+@media(max-width:740px){#jobs{padding:16px}.report-body{display:block;overflow:auto}.report-body article,.report-body section{overflow:visible;padding:16px}#report footer{padding:8px;gap:3px;flex-wrap:wrap}#report footer button{padding:5px}#report #job-read{font-size:0;gap:0}#job-mode{max-width:68%}#tasks{padding:4px;min-width:26px}#bar .right{gap:1px}}
+@media(prefers-reduced-motion:reduce){#jobs[open],#report[open]{animation:none}.job-row progress::-webkit-progress-value{transition:none}}
+

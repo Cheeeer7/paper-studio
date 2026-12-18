@@ -1,0 +1,8 @@
+numpy.libs/msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll
+pandas.libs/msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll
+pyogrio.libs/msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll
+pyproj.libs/msvcp140-0f885b509a685d2bbfa652fed26b5fb3.dll
+rasterio.libs/msvcp140-975ec633d307f20c7b156c1f18deb92c.dll
+shapely.libs/msvcp140-0fa7eb792d3fbcf2233e4ea47e9144b9.dll
+sklearn/.libs/msvcp140.dll
+sklearn/.libs/vcomp140.dll

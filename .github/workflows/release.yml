@@ -1,0 +1,63 @@
+name: Verified Windows release
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref_type == 'tag'
+    runs-on: windows-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - run: python -B tools/public_release.py check --history
+      - run: python -m pip install uv==0.12.5
+      - run: npm ci --prefix tools/ci --ignore-scripts --no-audit --no-fund
+      - name: Build and verify a clean offline installation
+        shell: pwsh
+        run: |
+          $env:PLAYWRIGHT_PATH=(Resolve-Path tools/ci/node_modules/playwright).Path
+          & ./tools/bootstrap.ps1 -Release
+      - run: pwsh -NoProfile -File tools/ci/test.ps1
+      - run: python -B tools/compliance/sources.py --output dist --cache .qa/upstream
+      - run: python -B tools/compliance/upstream_notices.py --cache .qa/upstream --check
+      - run: python -B tools/public_release.py package
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: publication
+          path: dist/public/*
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: releases
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: publication
+          path: public
+      - name: Publish verified files without replacing any existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd public
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Paper Studio $GITHUB_REF_NAME" --notes 'Unsigned Windows x64 build. Preinstall the Microsoft Visual C++ v14 x64 runtime. Optional PyTorch requires Intel OpenMP separately. See installer/README.md, CHANGELOG.md and the attached sources and notices.'

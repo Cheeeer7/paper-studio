@@ -1,0 +1,51 @@
+.v3-import{width:min(745px,95vw);max-height:90dvh;padding:0;background:var(--card);border-radius:20px;overflow:hidden}
+.v3-import[open]{display:flex;flex-direction:column;animation:pref-show .18s var(--ease)}
+.v3-import>header,.v3-import>footer,.v3-import .in-acts,.v3-import .in-entry,.v3-import .in-check{display:flex;align-items:center;gap:8px}
+.v3-import>header,.v3-import>footer{padding:16px 21px;justify-content:space-between;flex-wrap:wrap}
+.v3-import>header{border-bottom:1px solid var(--line)}
+.v3-import>footer{border-top:1px solid var(--line)}
+.v3-import :is(header h2,strong){font-weight:620}.v3-import header h2{font-size:18px}
+.v3-import .in-acts{flex-wrap:wrap}
+.v3-import button{min-height:34px;padding:6px 10px;font-size:13px;font-weight:500;gap:6px}
+.v3-import a,.v3-import .in-acts button{color:var(--accent);font-size:13px;text-decoration:none}
+.v3-import .in-acts :is(a,button):hover{background:var(--soft);border-radius:9px}
+.v3-import .in-acts a{display:inline-flex;align-items:center;min-height:34px;padding:5px 9px}
+.v3-import .in-primary{background:var(--accent);color:var(--card);margin-left:auto;padding-inline:16px}
+.v3-import .in-body{scrollbar-width:thin;overflow:auto;overscroll-behavior:contain;padding:22px;max-height:70dvh;overflow-wrap:anywhere;line-height:1.75}
+.v3-import .in-body>*+*,.v3-import .in-form>*+*{margin-top:13px}
+.v3-import .in-muted,.v3-import .in-status,.v3-import .in-info{font-size:13px;color:var(--muted);line-height:1.7}
+.v3-import .in-info{color:var(--accent);background:var(--soft);padding:9px 14px;border-radius:10px}
+.v3-import .in-status{padding:9px 21px;color:var(--accent);background:var(--soft)}
+.v3-import .in-status.bad{color:#bd5d37;background:#bd5d3713}
+.v3-import :is(.in-status,.in-muted,footer):empty{display:none}
+.v3-import .in-body :is(.in-choices,.in-results){display:grid;grid-template-columns:minmax(0,1fr)}
+.v3-import .in-option{padding:14px 8px;display:grid;grid-template-columns:24px minmax(0,1fr) 25px;align-items:center;gap:15px;text-align:left;border-radius:0;border-bottom:1px solid var(--line)}
+.v3-import .in-option:last-child{border-bottom:0}
+.v3-import .in-option:hover{background:var(--soft);border-radius:12px}
+.v3-import .in-option strong{display:block;font-size:15px;margin-bottom:3px}
+.v3-import .in-option svg{color:var(--accent)}
+.v3-import .in-field{display:grid;gap:5px;font-weight:500;font-size:13px}
+.v3-import .in-field :is(input,textarea){color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;font:400 14px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif;width:100%;padding:9px 12px;resize:vertical}
+.v3-import .in-check{cursor:pointer;min-height:32px;min-width:0;gap:8px;flex:1}
+.v3-import .in-check span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;display:block}
+.v3-import input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;flex:none}
+.v3-import .in-entry{min-width:0;max-width:100%;padding:3px 6px;border-radius:8px}
+.v3-import .in-entry:hover{background:var(--bg)}
+.v3-import summary{cursor:pointer;padding:4px 0;font-size:13px;color:var(--muted)}
+.v3-import .in-tree summary label{display:inline-flex;font-weight:600;color:var(--ink);max-width:88%;vertical-align:middle}
+.v3-import .in-tree details>div{border-left:1px solid var(--line);margin-left:7px;padding-left:13px}
+.v3-import :is(.in-batch,.in-document){padding:15px 2px;border-top:1px solid var(--line)}
+.v3-import :is(.in-batch,.in-document):first-child{border-top:0;padding-top:0}
+.v3-import :is(.in-batch,.in-document) small{display:block;margin:4px 0}
+.v3-import .in-note{padding:8px 13px;border-left:3px solid var(--muted);margin:7px 0;white-space:pre-line}
+.v3-import .in-batch progress{accent-color:var(--accent);width:100%;height:8px}
+.v3-import[aria-busy=true] .in-body{cursor:progress;opacity:.76}
+@media(max-width:600px){
+ .v3-import>header,.v3-import>footer,.v3-import .in-body{padding:12px 14px}
+ .v3-import header h2{font-size:16px}.v3-import .in-acts{gap:4px}
+ .v3-import .in-acts button{padding-inline:6px;font-size:12px}
+ .v3-import .in-tree details>div{padding-left:6px;margin-left:3px}
+ .v3-import .in-entry small{max-width:38%;font-size:11px}
+}
+.v3-import pre.in-preview{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.8 "Segoe UI","Microsoft YaHei UI",sans-serif;max-height:44vh;overflow:auto;overscroll-behavior:contain;padding:12px;background:var(--bg);border-radius:7px}
+

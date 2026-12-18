@@ -1,0 +1,19 @@
+.ms-review{display:flex;flex-direction:column;min-height:0;min-width:0;height:100%;width:100%;color:var(--ink);background:var(--bg);font-size:14px}
+.ms-review :is(button,select,input,textarea){font:inherit;color:inherit}.ms-review button{border:0;cursor:pointer}.ms-review button:disabled{opacity:.4;cursor:default}
+.ms-review .ms-action{background:var(--accent);color:#fff}.ms-review .ms-bar,.ms-review .ms-buttons{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:9px 12px}
+.ms-review .ms-bar{border-bottom:1px solid var(--line)}.ms-review .ms-footer{border-top:1px solid var(--line);border-bottom:0;font-size:13px;justify-content:flex-end}
+.ms-review select{background:var(--card);border:1px solid var(--line);padding:6px 10px;border-radius:9px;min-width:0;flex:1 1 100px;text-overflow:ellipsis;max-width:100%}
+.ms-review .ms-pages{overflow:auto;min-height:0;flex:1;overscroll-behavior:contain}.ms-review .ms-sheet{margin:16px auto;width:min(93%,760px);padding:clamp(15px,4%,38px);box-shadow:var(--shadow);border-radius:12px;background:var(--card)}
+.ms-review .ms-text{display:block;min-width:0;font:16px/1.85 'Cambria','Microsoft YaHei UI',serif;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;width:100%;padding:10px 9px;background:transparent;border-radius:8px}
+.ms-review button.ms-text:hover{background:var(--fill)}.ms-review .ms-text.ms-heading{font-weight:600;font-size:18px}.ms-review .ms-text.ms-edited{box-shadow:inset 2px 0 #3b9885}
+.ms-review .ms-locked{display:block;color:var(--muted);font:12px/1.4 system-ui;margin-top:6px}.ms-review .ms-editor{background:var(--soft);padding:10px;border-radius:12px}
+.ms-review .ms-editor :is(input,textarea){width:100%;display:block;padding:9px 11px;background:var(--card);border:1px solid var(--line);border-radius:9px;outline-color:var(--accent)}
+.ms-review .ms-editor textarea{resize:vertical;margin:7px 0;line-height:1.8;font-size:16px}.ms-review .ms-buttons{padding:7px 0 0}.ms-review .ms-buttons button:first-child{margin-right:auto}
+.ms-review .ms-message{font-size:13px;color:var(--muted);padding:7px 13px;overflow-wrap:anywhere}.ms-review .ms-message:empty{display:none}.ms-review .ms-error{color:#c65735}
+.ms-review .ms-empty{margin:13vh auto;text-align:center;max-width:36ch;padding:16px}.ms-review .ms-empty p{color:var(--muted);margin-top:10px;line-height:1.8}
+.ms-review[aria-busy] .ms-action{opacity:.6}.ms-review[aria-busy] button{cursor:progress}
+.ms-new :is(input,textarea){width:100%;display:block;border:0;padding:12px 0;background:transparent;color:inherit;line-height:1.85;outline-color:var(--accent)}.ms-new input{font:600 20px/1.55 var(--sans,system-ui);border-bottom:1px solid var(--line)}.ms-new textarea{font-size:16px;min-height:220px;resize:vertical}
+.ms-review .ms-new .ms-buttons{justify-content:space-between}.ms-review .ms-new .ms-buttons button:first-child{margin:0}
+
+.ms-review{container-type:inline-size}.ms-review .ms-sheet h3{line-height:1.35}.ms-review .ms-buttons button{white-space:nowrap}
+@container(max-width:460px){.ms-review .ms-footer{display:grid;grid-template-columns:1fr 1fr;gap:4px}.ms-review .ms-footer select{grid-column:1/-1;width:100%}.ms-review .ms-footer button{min-height:32px;white-space:nowrap}.ms-review .ms-footer button[hidden]+button{grid-column:1}.ms-review .ms-footer button:has(+button[hidden]){grid-column:1/-1}}

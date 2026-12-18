@@ -1,0 +1,36 @@
+/* The green scale encodes usage. It is independent of the reader's accent colour. */
+.token-wall{--tw-green:#137347;--tw-zero:#e9eeeb;--tw-one:#b5e6c6;--tw-two:#6ecc95;--tw-three:#2b9f65;--tw-four:#0b643e;container-type:inline-size;color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums;line-height:1.5;min-width:0}
+[data-ps-scheme=dark] .token-wall{--tw-green:#7addaa;--tw-zero:#38443f;--tw-one:#225c43;--tw-two:#309968;--tw-three:#5bca8e;--tw-four:#a0f3b7}
+.token-wall .tw-hero,.token-wall .tw-line,.token-wall .tw-years,.token-wall .tw-key,.token-wall .tw-total,.token-wall .tw-tabs{display:flex;gap:8px;align-items:center;justify-content:space-between;min-width:0}
+.token-wall .tw-hero{align-items:flex-start}.token-wall :is(.tw-primary,.tw-actions){min-width:0}
+.token-wall .tw-total{justify-content:flex-start;align-items:baseline;font-weight:620;font-size:clamp(22px,6cqw,32px);letter-spacing:-.7px;line-height:1.28;flex-wrap:wrap;gap:1px 8px;margin-top:2px}
+.token-wall .tw-total span{font-size:13px;letter-spacing:0;font-weight:500;color:var(--muted)}
+.token-wall .tw-refresh{color:var(--muted);padding:7px;min-width:32px}
+.token-wall[aria-busy] .tw-refresh svg{opacity:.5}
+.token-wall .tw-kpis,.token-wall .tw-parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-block:18px 20px}
+.token-wall :is(.tw-kpis,.tw-parts) b{display:block;font-size:17px;font-weight:600;letter-spacing:-.2px;line-height:1.55}
+.token-wall :is(.tw-kpis,.tw-parts)>:not(:first-child){padding-left:clamp(8px,4cqw,23px);border-inline-start:1px solid var(--line)}
+.token-wall :is(small,.tw-muted,.tw-note,.tw-insight,.tw-read,.tw-key,.tw-empty){color:var(--muted);font-size:12px}
+.token-wall .tw-chart{margin-top:8px;border-block:1px solid var(--line);padding-block:15px 12px}
+.token-wall .tw-years{flex-wrap:wrap;gap:4px 8px;margin-bottom:9px}
+.token-wall .tw-key{gap:3px;font-size:11px}.token-wall .tw-key i{width:9px;height:9px;background:var(--level);border-radius:2px}
+.token-wall .tw-viewport{position:relative;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-color:var(--line) transparent;scrollbar-width:thin}
+.token-wall .tw-grid{display:grid;grid-template-columns:16px repeat(var(--weeks),minmax(0,1fr));grid-template-rows:17px repeat(7,8.4px);gap:2px;min-width:538px;padding:2px}
+.token-wall :is(.tw-weekday,.tw-month){font-size:10px;line-height:1;color:var(--muted);align-self:center;white-space:nowrap;justify-self:start;overflow-wrap:normal}
+.token-wall .tw-l0{--level:var(--tw-zero)}.token-wall .tw-l1{--level:var(--tw-one)}.token-wall .tw-l2{--level:var(--tw-two)}.token-wall .tw-l3{--level:var(--tw-three)}.token-wall .tw-l4{--level:var(--tw-four)}
+#pref-body .token-wall .tw-day,.token-wall .tw-grid .tw-day{display:block;border:0;padding:0;background:var(--level);border-radius:2px;width:100%;min-width:0;min-height:0;height:100%;margin:0;transition:none;transform:none}
+#pref-body .token-wall .tw-day:is(:hover,:focus-visible),.token-wall .tw-day[aria-pressed=true]{outline:1px solid var(--tw-green);outline-offset:1px;z-index:1}
+.token-wall .tw-read{min-height:18px;margin-top:8px;overflow-wrap:anywhere}
+.token-wall .tw-heading{margin:16px 0 12px;flex-wrap:wrap}.token-wall .tw-heading strong{font-size:15px}
+.token-wall .tw-tabs{padding:3px;gap:2px;border-radius:10px;background:var(--bg)}
+#pref-body .token-wall .tw-tabs button{border-radius:7px;color:var(--muted);min-height:27px;padding:4px 10px;font-size:12px}
+#pref-body .token-wall .tw-tabs [aria-pressed=true]{color:var(--tw-green);background:var(--card);box-shadow:var(--shadow);font-weight:600}
+.token-wall .tw-breakdown>.tw-line{flex-wrap:wrap;row-gap:2px}.token-wall .tw-volume{font-size:16px}
+.token-wall .tw-insight,.token-wall .tw-empty{font-size:13px;line-height:1.7;margin-top:5px}
+.token-wall .tw-parts{margin:14px 0}.token-wall .tw-parts b{font-size:15px}.token-wall .tw-parts small{display:block}
+.token-wall .tw-tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 28px;margin:16px 0 18px}
+.token-wall .tw-tables strong{font-size:13px}.token-wall .tw-entry{margin-top:8px;font-size:12px}.token-wall .tw-entry .tw-line span:first-child{min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}.token-wall .tw-entry .tw-line span:last-child{color:var(--muted);flex:none}
+.token-wall .tw-meter{height:4px;margin-top:5px;background:var(--tw-zero);border-radius:3px;overflow:hidden}.token-wall .tw-meter i{display:block;background:var(--tw-three);height:100%;border-radius:inherit}
+.token-wall .tw-note{padding-top:12px;margin-top:15px;border-top:1px solid var(--line);line-height:1.7}.token-wall .tw-note p+p{margin-top:5px}.token-wall .tw-error{color:var(--muted)}
+@container (max-width:400px){.token-wall .tw-tables{grid-template-columns:minmax(0,1fr)}.token-wall .tw-parts,.token-wall .tw-kpis{gap:6px}.token-wall :is(.tw-kpis,.tw-parts)>:not(:first-child){padding-left:7px}.token-wall :is(.tw-kpis,.tw-parts) b{font-size:clamp(12px,4cqw,15px)}.token-wall .tw-key{gap:2px}.token-wall .tw-grid{grid-template-rows:18px repeat(7,12px);min-width:746px}.token-wall .tw-tabs{max-width:100%}.token-wall .tw-day{touch-action:pan-x pan-y}}
+@media(forced-colors:active){.token-wall .tw-grid .tw-day{forced-color-adjust:none}.token-wall .tw-day:focus-visible,.token-wall .tw-day[aria-pressed=true]{outline:1px solid CanvasText}}

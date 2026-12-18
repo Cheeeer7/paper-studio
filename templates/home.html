@@ -1,0 +1,33 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Paper Studio · 研究书架</title><link rel="stylesheet" href="/static/home.css"><link rel="stylesheet" href="/static/studio36.css"><body>
+<header><a href="/" class="brand"><i>P.</i> Paper Studio</a><nav><button data-tab="书架">书架</button><button data-tab="概念">概念</button><button data-tab="笔记">笔记</button><a href="/desk#knowledge">知识库</a><button data-tab="管理">管理</button></nav><button class="primary" id="import">＋ 导入论文</button></header>
+<main><div class="lead"><small>PERSONAL LIBRARY　 /　 02</small><h1>研究书架</h1><form id="search"><input id="q" type="search" placeholder="查术语、公式、图表、DOI，或输入记得的一句话" aria-label="全库搜索"><kbd>Ctrl K</kbd><button>搜索</button></form><div id="choices"></div></div>
+<div id="filters"><select id="scope" aria-label="论文范围"><option value="">全部论文</option></select><select id="kind" aria-label="内容类型"><option value="">全部类型</option><option>正文</option><option>图表</option><option>表格数据</option><option>概念</option><option>课件</option><option>公式</option><option>书目</option><option>笔记</option><option>主张</option><option>原页</option></select><select id="privacy" aria-label="密级"><option value="">全部密级</option><option value="public">非秘</option><option value="private">秘</option></select><span id="status" role="status"></span></div><section id="rows"></section></main>
+<dialog id="modal" aria-labelledby="upload-title">
+ <div class="upload-head"><h2 id="upload-title">导入研究资料</h2><button type="button" class="x" aria-label="关闭导入">×</button></div>
+ <div class="upload-tabs" role="group" aria-label="资料来源">
+  <button type="button" id="choose-pdf" aria-pressed="true" aria-controls="pdf-panel">上传PDF</button>
+  <button type="button" id="choose-doi" aria-pressed="false" aria-controls="doiForm">DOI或摘要</button>
+ </div>
+ <div class="upload-scroll">
+  <div id="pdf-panel">
+   <label class="file"><input type="file" accept=".pdf,application/pdf" id="file" aria-label="选择PDF文件">
+    <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>
+    <strong id="upload-filename">选择或拖入PDF</strong><small id="upload-size">单个文件，最大250MB</small>
+   </label>
+   <div class="upload-options"><label><input type="checkbox" id="secret">秘文 · 仅本机检索</label><label><input id="plain-pdf" type="checkbox">普通资料 · 不作论文处理</label></div>
+   <small id="local-info" hidden></small>
+  </div>
+  <form id="doiForm" hidden>
+   <label>DOI<input id="doi" placeholder="10.… 或 https://doi.org/…" spellcheck="false" autocomplete="off"></label>
+   <label>题名（选填）<input id="title" placeholder="自备摘要的原始题名" autocomplete="off"></label>
+   <label>摘要<textarea id="abstract" rows="3" placeholder="已有摘要可直接粘贴，无需填写DOI"></textarea></label>
+   <small>仅填DOI时从Crossref获取题录和可用摘要。精读范围限于摘要。</small>
+  </form>
+  <div id="upload-mode"></div>
+ </div>
+ <div class="upload-foot"><p role="status" id="message"></p>
+  <button id="commit-upload" type="button" class="primary" disabled>确认导入</button>
+  <button id="commit-doi" type="submit" form="doiForm" class="primary" hidden disabled>导入题录 / 摘要</button>
+ </div>
+</dialog>
+<div id="toast" role="status"></div><link rel="stylesheet" href="/static/typeset.css"><script src="/static/typeset.vendor.js"></script><script src="/static/typeset.js"></script><link rel="stylesheet" href="/static/controls.css"><script src="/static/controls.js"></script><link rel="stylesheet" href="/static/atlas.css"><link rel="stylesheet" href="/static/teaching.css"><script src="/static/atlas.js"></script><script src="/static/teaching.js"></script><link rel="stylesheet" href="/static/entries.css"><script src="/static/entries.js"></script><script src="/static/home.js"></script></body></html>

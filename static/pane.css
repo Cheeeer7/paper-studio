@@ -1,0 +1,52 @@
+/* Desktop only. Each reader keeps all its own tools and document state. */
+html{scrollbar-width:thin;scrollbar-color:#98aba755 transparent;scroll-behavior:auto!important}
+body{--sans:"Segoe UI Variable Text","Microsoft YaHei UI",sans-serif;--size:18px}
+body[data-skin=light]{--bg:#fcfcfb;--ink:#203136;--tint:#edf5f1;--green:#14685c;--line:#e0e7e5}
+body .toolbar{padding:6px 15px;min-height:46px;gap:8px;background:color-mix(in srgb,var(--paper) 91%,transparent);backdrop-filter:blur(22px);border-bottom:1px solid var(--line)}
+body .wordmark{font-size:13px;font-weight:550;min-width:0;overflow:hidden;text-overflow:ellipsis;display:block;color:var(--green);flex:1}
+body .tools{gap:3px}body .tools button,body .tools select{border-radius:9px;background-color:transparent;border-color:transparent;font-size:13px;font-weight:500;padding:4px 8px;min-height:32px;height:32px}
+body .tools :is(button,select):hover,body .tools button[aria-pressed=true]{background:var(--tint);color:var(--green)}
+body .tools #mode{border-color:var(--line);background:var(--paper)}
+body .prog b{background:#409986}.shell .rail,.shell .margin{top:60px;max-height:calc(100dvh - 73px)}body .margin,body .ps-panel,body .ps-tip,body dialog,body .aid,body .tablebox{border-radius:16px}
+body .cover{background:transparent!important;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 0 18px;display:flex;flex-direction:column}
+body .cover .ct{order:1;color:var(--ink)!important;font-weight:650;letter-spacing:-.45px;font-size:clamp(21px,2vw,28px)!important}
+body .cover .legend{display:none}body .cover h1{order:2;font:normal 17px/1.4 Georgia,serif;color:var(--muted);margin:8px 0 0}
+body .cover .meta{order:3;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted)!important;margin-top:10px;cursor:pointer}
+body .cover .meta.expanded,body .cover .meta:focus-within{display:block}body .cover .meta a{color:var(--green)!important}
+body .synopsis{border:0;padding-top:16px}body .hero{border-radius:12px}body .syn-strip{border-radius:12px;background:var(--tint);border:0}
+body .pair{border-radius:0 9px 9px 0}body .pair.selected{background:var(--tint);border-left-color:var(--green)}
+body .ps-panel .ps-head{border-radius:15px 15px 0 0}body .ps-select{border-radius:13px}body .ps-select button{border-radius:8px}
+body.quiet .rail,body.quiet .margin:not(.mobile),body.quiet .toolbar{display:none!important}body.quiet .shell{display:block!important;max-width:830px;padding-top:26px}
+body.quiet .margin.mobile{display:block!important}
+@media(max-width:1040px){
+ body .shell,body.deskoff .shell,body[data-mode=pdf]:not(.deskoff) .shell{display:block!important;padding:14px 5.5% 80px;max-width:840px}
+ body .rail{display:none}body #navBtn{display:inline-flex;align-items:center}
+ body .margin{display:none;position:fixed;right:10px;top:52px;bottom:10px;left:auto;width:min(380px,calc(100% - 20px));z-index:25;background:var(--paper);box-shadow:0 10px 38px #10272820;max-height:none!important;border:1px solid var(--line);overscroll-behavior:contain}
+ body .margin.mobile,body:not(.deskoff):not(.quiet) .margin.floatOpen{display:block}
+ body .ps-panel{right:10px;left:auto;top:51px;bottom:9px;width:min(392px,calc(100% - 20px));max-height:none}
+ body .cover h1{font-size:15px}body .cover .ct{font-size:21px!important}body .hero{float:right;width:39%;margin:2px 0 10px 15px}body .hero img{max-height:155px}
+ body .tools #print{display:none}body .tools button,body .tools select{padding-inline:6px;font-size:12px}
+ body .toolbar{padding:6px 10px}body .syn-strip b{font-size:21px}body .synopsis h2{font-size:21px}
+}
+@media(max-width:580px){body .wordmark{max-width:64px}body .tools #smaller,body .tools #larger{display:none}body .shell{padding:12px 15px 70px}body .toolbar{gap:2px}body .tools{flex-wrap:nowrap;gap:1px}body .tools button,body .tools select{padding-inline:4px}body .hero{float:none;width:100%;margin:8px 0}body .hero img{max-height:190px}}
+@media(max-width:398px){body .wordmark{display:none}body .toolbar{justify-content:center}}
+@media print{.toolbar,.margin,.rail{display:none!important}}
+@media screen and (min-width:1041px){
+ html[data-width=fluid] body .shell,html[data-width=fluid] body.deskoff .shell{max-width:none;width:100%;padding-inline:clamp(16px,1.65vw,42px);gap:clamp(16px,1.7vw,42px)}
+ html[data-width=fluid] body:not(.deskoff):not([data-mode=pdf]) .shell{grid-template-columns:clamp(118px,11vw,276px) minmax(0,1fr) clamp(310px,25vw,570px)}
+ html[data-width=fluid] body.deskoff .shell{grid-template-columns:clamp(120px,12vw,300px) minmax(0,1fr)}
+ html[data-width=fluid] body:is(.quiet,[data-mode=focus]) .shell{max-width:none;padding-inline:clamp(22px,3vw,72px)}
+ html[data-width=fluid] body:not(.quiet)[data-mode=pdf]:not(.deskoff) .shell{grid-template-columns:clamp(110px,9vw,210px) minmax(0,1fr) minmax(330px,44%)}
+ html[data-width=balanced] body .shell{max-width:1580px}
+ html[data-width=compact] body .shell{max-width:1320px}
+ html[data-width=compact] body:is(.quiet,[data-mode=focus]) .shell{max-width:860px}
+}
+@media screen and (min-width:1041px) and (max-width:1199px){
+ html[data-width=fluid] body:not(.quiet):not(.deskoff):not([data-mode=pdf]) .shell{grid-template-columns:minmax(0,1fr) 320px}
+ html[data-width=fluid] body .shell .rail{display:none}
+ html[data-width=fluid] body.deskoff .shell{display:block}
+ html[data-width=fluid] body[data-mode=pdf]:not(.deskoff) .shell{grid-template-columns:minmax(0,1fr) 44%}
+}
+@media screen and (max-width:1040px){html[data-width=fluid] body .shell{max-width:none!important;padding-inline:clamp(12px,2.5vw,24px)}}
+html[data-motion=reduce] *,html[data-motion=reduce] *:before,html[data-motion=reduce] *:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+

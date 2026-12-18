@@ -1,0 +1,30 @@
+<div id="workspace">
+  <div class="side-head"><span><i></i>随文释读</span><span id="unit-tag">§ 01</span><button type="button" class="dismiss-note" aria-label="收起释读">×</button></div>
+  <div id="analysis"><h3 id="insight"></h3><div id="meaning"></div><div id="related"></div>
+    <details id="grammar"><summary>句子结构</summary><div id="syntax"></div></details>
+  </div>
+  <div id="experiment" role="group" aria-label="坡面错位实验">
+    <div class="lab-head"><b>坡面错位实验</b><button type="button" id="reset-lab">重置</button></div>
+    <div class="plot">
+      <svg viewBox="0 0 310 176" role="img" aria-label="沿最陡上坡方向的剖面。A为预定位置，B为实际取样位置。">
+        <defs><pattern id="mesh" width="16" height="16" x="11" y="7" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" stroke="currentColor" fill="none" opacity=".105"/></pattern>
+          <linearGradient id="shade" x2="0" y2="1"><stop stop-color="#54a8a2" stop-opacity=".36"/><stop offset="1" stop-color="#54a8a2" stop-opacity=".035"/></linearGradient>
+        </defs>
+        <path d="M0 0h310v176H0z" fill="url(#mesh)"/>
+        <path id="shade-ice" fill="url(#shade)"/><path id="slope-line" stroke="var(--green)" fill="none" stroke-width="2.3"/>
+        <g fill="none" stroke="currentColor" opacity=".52" stroke-width="1"><path d="M14 87H296" stroke-dasharray="3 4"/><path d="M155 8V168" stroke-dasharray="2 4"/></g>
+        <path id="triangle" fill="#d68b3b" fill-opacity=".12" stroke="#d68b3b" stroke-width="1.6" stroke-dasharray="4 2"/>
+        <path id="rise" stroke="#c37a2d" stroke-width="2.3"/>
+        <circle cx="155" cy="87" r="4.7" fill="var(--green)" stroke="var(--bg)" stroke-width="1.5"/><circle id="sample" r="4.8" fill="#d78327" stroke="var(--bg)" stroke-width="1.5"/>
+        <g font-size="12" font-weight="600" fill="currentColor"><text id="label-a" x="161" y="104">A</text><text id="label-b">B</text><text x="12" y="18" font-weight="400" font-size="10">高程 ↑</text><text x="297" text-anchor="end" y="163" font-size="10" font-weight="400">上坡方向 →</text></g>
+      </svg>
+      <div class="plot-label"><span><i></i>A　预定位置</span><span><i></i>B　实际采样</span></div>
+    </div>
+    <label for="slope">坡角 <em>α</em><output id="angle" for="slope">30°</output></label>
+    <input id="slope" type="range" min="0" max="45" step="1" value="30">
+    <label for="shift">水平偏移 <em>d</em><output id="metres" for="shift">−4 m</output></label>
+    <input id="shift" type="range" min="-8" max="8" step="0.5" value="-4">
+    <div class="result"><span>表观高差 <em>e</em></span><output id="height" for="slope shift" aria-live="polite">−2.31 m</output></div>
+    <button class="proof-link" type="button" data-action="proof">查看公式推导<span>↗</span></button>
+  </div>
+</div>

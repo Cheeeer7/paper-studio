@@ -1,0 +1,9 @@
+{
+  "id": "studio.selected-paragraph",
+  "name": "英文精读摘录",
+  "version": "1.0.0",
+  "api": 1,
+  "kind": "reader",
+  "permissions": ["selection.read", "sentence.read", "lesson.syntax", "sidebar.show"],
+  "recipe": {"lines": ["选区（按空格分词，共{words}词）\n{selection}", "句法与指代\n{syntax}", "对应译文\n{translation}"]}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "studio.citation-csv",
+  "name": "CSV题录助手",
+  "version": "1.0.0",
+  "api": 1,
+  "kind": "importer",
+  "permissions": ["file.selected", "import.preview"],
+  "recipe": {"format":"csv","fields":{"title":"Title","authors":"Authors","year":"Year","doi":"DOI"}}
+}

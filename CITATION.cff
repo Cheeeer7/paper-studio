@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use Paper Studio in your research, please cite this software and the original sources you read with it."
+title: Paper Studio
+type: software
+authors:
+  - name: cheer
+version: 3.6.1
+license: AGPL-3.0-only
+date-released: 2026-12-18
+repository-code: https://github.com/Cheeeer7/paper-studio
+url: https://cheeeer7.github.io/paper-studio/
+keywords:
+  - scientific reading
+  - bilingual education
+  - remote sensing
+  - local-first
