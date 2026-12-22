@@ -403,8 +403,13 @@ def action(d,*,preview=False):
                     c.execute('DELETE FROM study_recovery WHERE pid=? AND run=?',(pid,rec['run']))
                     c.execute('DELETE FROM study_local_only WHERE pid=? AND run=?',(pid,rec['run']))
                     if rec['state']=='review':
-                        # Only an explicit user request re-opens an exhausted review.
-                        c.execute('DELETE FROM study_tool_calls WHERE pid=? AND run=?',(pid,rec['run']))
+                        # Explicit resume only reopens unresolved work. Retain the
+                        # ledger for completed calls and every ready checkpoint.
+                        c.execute("""DELETE FROM study_tool_calls WHERE pid=? AND run=? AND source=?
+                                     AND status IN ('unresolved','reserved','interrupted')""",
+                                  (pid,rec['run'],rec['source']))
+                        c.execute("""UPDATE study_chunks37 SET attempts=0 WHERE pid=? AND run=? AND source=?
+                                     AND status='partial' AND attempts>=3""",(pid,rec['run'],rec['source']))
                     if rec['state']=='paused' and '待复核' in rec['stage'] and '未发布' in rec['stage']:
                         # An explicit user retry grants one new patch, not a full regeneration.
                         for table in ('study_drafts','study_parts'):
@@ -745,7 +750,7 @@ class Worker(threading.Thread):
         return self._review(page,mapped,raw,attempts,save)
 
     def _review(self,page,mapped,raw,attempts,save):
-        n=page['page'];diagnosed=False
+        n=page['page'];diagnosed=set();syntax_escalated=False
         bad=(ValueError,TypeError,KeyError,IndexError,AttributeError,RecursionError)
         while True:
             LIVE[self.pid]=f'第 {n} 页{self.part_label}草稿已保存 · 正在本地复核'
@@ -764,28 +769,43 @@ class Worker(threading.Thread):
                         reviewer.record(self,n,reason,'隔离无依据的辅助标注','整页复验通过',attempts,kind='local')
                         return corrected
                 except bad:pass
+            # Keep the local correction even when another mandatory rule fails.
+            # It must survive an outage, restart or rollback of a model patch.
+            cleaned=repair.cleaned(raw)
+            if cleaned!=raw:
+                reviewer.record(self,n,reason,'本地整理草稿字段','已保留修正，继续复核',attempts,kind='local')
+            raw=cleaned
             save(raw,attempts,reason)
             accepted=reviewer.accepted(self,raw,page,mapped)
             if accepted:return accepted
             if self.local_only:raise ReviewNeeded(reason)
-            if diagnosed:
+            category=reviewer.rule(reason)
+            if category in diagnosed or len(diagnosed)>=3:
                 self.isolated.add(n);raise ReviewNeeded(reason)
             operator=attempts>=repair.MAX_PATCHES
+            gaps=repair.syntax_gaps(raw,page,mapped) if '句法' in reason else None
             if not operator:
-                try:prompt,shape,image,apply=repair.plan(raw,page,mapped,reason)
+                try:
+                    if gaps:prompt,shape,image,apply=repair.syntax_plan(*gaps,page)
+                    else:prompt,shape,image,apply=repair.plan(raw,page,mapped,reason)
                 except bad:operator=True
-            phase='diagnose' if operator else 'patch'
+            direct=bool(operator and gaps and not syntax_escalated)
+            phase='syntax-review' if direct else 'diagnose' if operator else 'syntax-patch' if gaps else 'patch'
             call=reviewer.call_id(self,page,raw,reason,phase)
             if not reviewer.reserve(self,call,attempts+1):
                 # Identical submitted work is never replayed, even after restart.
                 if not operator:attempts=repair.MAX_PATCHES;continue
+                if direct:syntax_escalated=True;continue
                 self.isolated.add(n);raise ReviewNeeded(reason)
             attempts+=1;save(raw,attempts,reason);self.patch_attempt=attempts
             self.role='review' if operator else ('helper' if '格式' in reason or '句号无效' in reason else 'lead')
             label='Codex · 复现与诊断' if operator else '字段修补';defect=False
             try:
-                if operator:
-                    diagnosed=True
+                if direct:
+                    label='Codex · 定点补齐句法'
+                    updated=reviewer.syntax_review(self,page,gaps)
+                elif operator:
+                    diagnosed.add(category)
                     updated,label,defect=reviewer.diagnose(self,raw,page,mapped,reason,attempts)
                     if isinstance(updated,reviewer.Accepted):
                         reviewer.finish_call(self,call,'accept_false_positive')
@@ -794,13 +814,21 @@ class Worker(threading.Thread):
                     if not page.get('part') and not page.get('image'):image=None
                     updated=apply(self.generate('study',prompt,shape,image,n))
                 # Retain the old draft if a patch loses required scientific content.
+                updated=repair.cleaned(updated)
                 try:
                     data=repair.checked(updated,page,mapped);passed=True
                 except ValueError as exc:
                     passed=False
-                    if reviewer.rule(str(exc))==reviewer.rule(reason) and not ('原文覆盖' in reason and repair.parse(updated).get('pairs')):
+                    progress=repair.improved(raw,updated,page,mapped)
+                    if not progress and reviewer.rule(str(exc))==reviewer.rule(reason) and not ('原文覆盖' in reason and repair.parse(updated).get('pairs')):
                         raise ValueError('未改善原问题') from None
-                save(updated,attempts,'' if passed else reason)
+                    next_reason=str(exc)[:120]
+                    # A smaller set of verified defects is a new repair target,
+                    # not another failure of the original request.
+                    if progress:
+                        diagnosed.discard(category)
+                        syntax_escalated=False
+                save(updated,attempts,'' if passed else next_reason)
                 reviewer.finish_call(self,call,'passed' if passed else 'changed')
                 reviewer.record(self,n,reason,label,'整页复验通过' if passed else '继续核对其他字段',attempts,defect=defect)
                 if passed:return data
@@ -813,6 +841,9 @@ class Worker(threading.Thread):
             except bad:
                 reviewer.finish_call(self,call,'unresolved')
                 reviewer.record(self,n,reason,label,'待核对' if operator else '未通过',attempts,defect=operator or defect)
+                if direct:
+                    syntax_escalated=True
+                    continue
                 if operator:self.isolated.add(n);raise ReviewNeeded(reason) from None
                 # Locally identical request would be a duplicate charge. Escalate.
                 attempts=repair.MAX_PATCHES
@@ -1006,8 +1037,12 @@ class Worker(threading.Thread):
                 if page['next_offset']:page['text']=core.bounded(p,f'pages/{n:04}.txt').read_text('utf8')
                 repair.coordinates(p,page)
             requested=mapped or self.want_map();strategy='按原页版面重验'
+            cleaned=repair.cleaned(raw)
+            changed=cleaned!=raw
+            if changed:raw=cleaned;strategy='本地整理草稿字段后重验'
             try:checked=repair.checked(raw,page,requested)
             except ValueError as exc:
+                if changed or str(exc)[:120]!=issue:self.save_draft(n,requested,raw,attempts,str(exc)[:120])
                 accepted=reviewer.accepted(self,raw,page,requested)
                 if accepted:
                     self._commit_unit(n,accepted,complete);continue
@@ -1075,7 +1110,7 @@ class Worker(threading.Thread):
             # Outstanding transport retries must finish before the isolated-page state.
             self.isolated.clear();nums='、'.join(map(str,missing[:12]))
             raise recovery.Retry('response',f'第 {nums} 页待恢复 · {pending[missing[0]][:68]}')
-        if self.isolated:raise ReviewNeeded('其余页面已保存')
+        if self.isolated:raise ReviewNeeded(pending.get(min(self.isolated),'其余页面已保存'))
 
     def finalize(self,p,info):
         from . import lessons,lookup
@@ -1179,7 +1214,12 @@ class Worker(threading.Thread):
                     if self.local_only:
                         state='failed';reason=self.job.get('offline_stage') or '本地复核未完成，原稿已保留'
                     elif kind=='review' and self.isolated:
-                        state='review';reason='出版预检未通过 · 研读稿已保存' if 0 in self.isolated else '第 '+ '、'.join(map(str,sorted(self.isolated)[:10]))+' 页待核对 · 已保存其他页面'
+                        state='review'
+                        if 0 in self.isolated:reason='出版预检未通过 · 研读稿已保存'
+                        else:
+                            nums='、'.join(map(str,sorted(self.isolated)[:10]))
+                            detail='尚缺句法说明' if '句法' in reason else reviewer.rule(reason)+'待核对'
+                            reason=f'第 {nums} 页{detail} · 已留稿，可继续复核'
                         c.execute('UPDATE study_recovery SET due=0 WHERE pid=? AND run=?',(pid,self.job['run']))
                     elif kind!='blocked':
                         count=self.job.get('failures',0)+1

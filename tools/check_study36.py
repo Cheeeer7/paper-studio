@@ -157,6 +157,112 @@ def check_verdict(root):
     jobs.shutdown();print('PASS: explicit editorial verdict, scoped hashes/page/rule, denial paths, privacy, redacted evidence and actual publication')
 
 
+def check_mixed_draft():
+    """Optional noise must not hide mandatory syntax or discard a partial patch."""
+    from paperstudio import core,jobs,page_repair as repair,workspace as w
+    jobs.startup()
+    pid='mixed-draft';folder=core.LIB/pid;folder.mkdir()
+    missing=(2,8,43)
+    pairs=[]
+    for n in range(1,54):
+        en=f'Station {n:02} recorded a 12% increase.'
+        if n==43:
+            en+=(' Although the measurements were collected at the same location, the comparison '
+                 'only includes records acquired during the same season and with the same instrument '
+                 'because both sampling time and instrument calibration can affect the result.')
+        pairs.append(dict(en=en,zh=f'测站{n}记录到12%的增长。',section='观测',paragraph=str(n),
+                          gist='观测变化',explanation='相对增幅以该站基期观测值为分母。',
+                          depth='complex' if n in (2,8) else 'standard',syntax='',
+                          proof=None,concepts=[],relates_previous=False))
+    page=dict(page=3,text='\n'.join(p['en'] for p in pairs))
+    source=hashlib.sha256(page['text'].encode()).hexdigest()
+    core.save(folder/'ingestion.json',dict(id=pid,sha256=source,page_count=14))
+    valid=dict(at=1,quote=pairs[0]['en'],pattern='Station X recorded a Y% increase.',
+               function='报告增幅',meaning='相对变化',caution='明确基期')
+    invalid=[dict(valid,at=i,quote=pairs[i-1]['en'],pattern='') for i in missing]
+    bad_link=dict(at=54,subject='观测值',target='基期',kind='related',why='范围错误',tradeoff='')
+    data=dict(summary='观测',lesson='逐站比较',memory='逐站记录',limit='仅限观测期',terms='',math='',
+              meta=dict(title='',title_zh='',authors='',year='',doi='',keywords=[]),pairs=pairs,
+              assets=[],phrases=[valid,*invalid],bibliography=[],connections=[bad_link,dict(bad_link,at=1,why='')])
+    raw=w.enc(data)
+    key=pid,'mixed-review',source
+    with w.db() as c:
+        c.execute('INSERT INTO study_jobs VALUES(?,?,?,?,?,?,?,?,?,?)',(*key,'study','running',13,14,'',w.stamp(),0))
+        owner=jobs.Worker(dict(c.execute('SELECT * FROM study_jobs WHERE pid=?',(pid,)).fetchone()))
+    def save(body,attempts,issue=''):owner.save_draft(3,False,body,attempts,issue)
+    def saved():
+        with w.db() as c:
+            return json.loads(c.execute('SELECT body FROM study_drafts WHERE pid=? AND n=3',(pid,)).fetchone()[0])
+    calls=[]
+    def respond(purpose,prompt,shape,image,n):
+        assert purpose=='study' and n==3 and image is None
+        expected=missing if not calls else (43,)
+        assert len(calls)<2 and list(shape['properties'])==[f'f{i}' for i in range(len(expected))]
+        assert all(field['type']=='string' for field in shape['properties'].values())
+        assert all(pairs[i-1]['en'] in prompt for i in expected)
+        if calls:
+            prior=saved()
+            assert all(prior['pairs'][i-1]['syntax']==syntax[i] for i in (2,8))
+            assert not prior['pairs'][42]['syntax'].strip()
+            assert prior['phrases']==[valid] and not prior['connections']
+        calls.append(expected)
+        return w.enc({f'f{j}':syntax[i] if i!=43 or len(calls)==2 else '' for j,i in enumerate(expected)})
+    owner.generate=respond
+    syntax={i:f'Station {i:02} 为主语，recorded 为谓语，a 12% increase 为宾语。' for i in missing}
+    syntax[43]+='Although 引出让步从句，because 从句说明限制比较范围的原因。'
+    complete=[dict(p,syntax=syntax.get(i,'')) for i,p in enumerate(pairs,1)]
+    expected=dict(data,pairs=complete,phrases=[valid],connections=[])
+    # Local cleanup is sufficient when all required fields are present.
+    assert owner._review(page,False,w.enc(dict(data,pairs=complete)),0,save)==expected and not calls
+    for bad in (data,dict(data,pairs=[dict(complete[0],zh='增长了21%。'),*complete[1:]])):
+        try:repair.checked(w.enc(bad),page,False)
+        except ValueError:pass
+        else:raise AssertionError('Missing syntax or a changed percentage was silently accepted')
+    save(raw,0)
+    assert owner._review(page,False,raw,0,save)==expected
+    assert saved()==expected and calls==[missing,(43,)]
+    # A legacy review job has spent its original budget. Resume its stored
+    # draft, not a new full-page prompt. Simulate loss of the first connection.
+    from paperstudio import recovery, chunks37
+    with w.db() as c:
+        for n in range(1,15):
+            if n!=3:c.execute('INSERT INTO study_pages VALUES(?,?,?)',(pid,n,w.enc({'summary':str(n),**({'memory':'全文主线'} if n==14 else {})})))
+        intact=list(map(tuple,c.execute('SELECT n,data FROM study_pages WHERE pid=? ORDER BY n',(pid,))))
+    save(raw,3,'写作表达缺少原句依据')
+    attempts=[]
+    def fallback(purpose,prompt,shape,image,n):
+        assert owner.role=='review' and n==3 and image is None
+        assert list(shape['properties'])==['f0','f1','f2'] and pairs[20]['en'] not in prompt
+        assert saved()['phrases']==[valid] and not saved()['connections']
+        attempts.append(n)
+        if len(attempts)==1:raise recovery.Retry('offline','合成离线')
+        return w.enc({f'f{j}':syntax[i] for j,i in enumerate(missing)})
+    owner.generate=fallback
+    try:owner.analyse(page,'')
+    except recovery.Retry:pass
+    else:raise AssertionError('transport interruption lost')
+    assert owner.analyse(page,'')==expected and attempts==[3,3]
+    owner._commit_unit(3,expected,set(range(1,15))-{3})
+    with w.db() as c:
+        # The existing final-commit routine moves rolling memory out of the last page.
+        assert [(n,json.loads(v)['summary']) for n,v in c.execute('SELECT n,data FROM study_pages WHERE pid=? AND n<>3 ORDER BY n',(pid,))]==[(n,json.loads(v)['summary']) for n,v in intact]
+        assert c.execute('SELECT data FROM study_memory WHERE pid=?',(pid,)).fetchone()[0]=='全文主线'
+        assert c.execute('SELECT done FROM study_jobs WHERE pid=?',(pid,)).fetchone()[0]==14
+    # Complete translated rows must survive malformed optional arrays on the
+    # logical-chunk path, too, even when syntax was omitted rather than blank.
+    unit=dict(id='u1',text=pairs[0]['en'],paragraph='1',section='观测')
+    row={k:v for k,v in pairs[0].items() if k not in ('en','paragraph','section','syntax')}
+    chunk=dict(part=1,units=[unit])
+    body=dict(data,pairs=[dict(row,id='u1',depth='complex')],phrases=[None,valid,dict(valid,pattern=None)],connections=42)
+    state=chunks37.absorb({},w.enc(body),chunk,False)
+    assert chunks37._form(state,chunk,False)==([], {})
+    restored=chunks37.canonical(state,chunk,False)
+    assert restored['phrases']==[valid] and not restored['connections'] and restored['pairs'][0]['syntax']==''
+    assert repair.syntax_gaps(w.enc(restored),dict(page=3,text=unit['text']),False)[1]==[1]
+    jobs.shutdown()
+    print('PASS: 53 pairs, syntax-only 3 → 1, reviewer after disconnect, 13 untouched pages and chunk recovery')
+
+
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--snapshot',type=Path);parser.add_argument('--library',type=Path);parser.add_argument('--publish',action='store_true');args=parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='ps-review-') as name:
@@ -164,7 +270,7 @@ def main():
         from paperstudio import core
         assert core.DATA==root/'data'
         if args.snapshot:replay(args.snapshot.resolve(),args.library.resolve(),args.publish)
-        else:verify();check_verdict(root)
+        else:verify();check_verdict(root);check_mixed_draft()
 
 
 if __name__=='__main__':main()

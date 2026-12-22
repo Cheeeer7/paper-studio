@@ -1,5 +1,13 @@
 # Changelog · 更新日志
 
+## 3.6.1 R6 · Windows x64
+
+- 可选写作摘录或概念关联损坏时，保留有效记录；不再因一条无效标注反复生成整页。复杂句缺少句法时，只补对应字段。部分修补通过后先存草稿，未解决的句子可交由复核模型继续处理。
+- 已处于「待核对」的任务，升级后在论文处理列表点击「继续复核」，无需删除任务或重新导入。原件、数值、公式与正文覆盖仍会核验，不能确认的内容不会自动放行。
+- 包含R4、R5的阅读样式修复：恢复目录选中标记、标志间距及侧栏底色。短释读随内容收缩，长释读在栏内滚动。
+
+R6 preserves valid annotations and partial repairs, and lets the reviewer fill missing syntax without regenerating complete pages. Resume an existing review from the task list. The app still displays 3.6.1; the source tag is `v3.6.1-r6`.
+
 ## 3.6.1 R3 · Windows x64
 
 R3是3.6.1的修订包，程序内仍显示3.6.1。安装时选择原程序目录升级，无需重新精读。原版安装包和标签保留。

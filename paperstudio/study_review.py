@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS study_tool_calls(
 _RULES=(('原文覆盖|原句匹配|未返回双语','正文覆盖与重复计数'),('图表|数据表|插图','图表与引用序号'),
         ('书目|引文','独立书目与文中引文'),('写作表达','写作摘录来源'),('推导|辅助公式|等式|变量|公式','公式推导与变量'),
         ('题名|题录','首页元数据'),('脉络|句群','脉络连续性'),('概念|术语','概念锚点'),
-        ('句法|句段|重复原文|解释|讲解','双语句段及释读'),('数值|单位|数字','原文数字与单位'),
+        ('句法','复杂句句法'),('句段|重复原文|解释|讲解','双语句段及释读'),('数值|单位|数字','原文数字与单位'),
         ('断点|中断|响应|输出上限|上游','服务响应完整性'),('出版|发布','出版校验'),('关联','关联编号'))
 
 
@@ -223,6 +223,21 @@ DECISION=lessons.obj(tools=lessons.array({'type':'string','enum':TOOLS}),
              candidate=lessons.S,page=lessons.I,judgments=lessons.array(lessons.obj(rule=lessons.S,category=lessons.S)))
 
 
+def syntax_review(owner,page,gaps):
+    """Give the reviewer write access to specific missing fields, even in a split chunk.
+
+    The caller saves and revalidates the result. This path never grants a waiver:
+    false positives still require an exact, complete candidate in adjudicate().
+    """
+    data,indices=gaps
+    prompt,shape,_,apply=repair.syntax_plan(data,indices,page)
+    instruction=('你是负责最终修订的Codex。直接修复指定句段，不要再返回诊断意见或复述译文。'
+                 '若是标题、列举或书目，说明其实际短语结构和修饰范围，不虚构谓语。'
+                 '明确区分条件、否定与让步；无法确认时留空，不要编造。\n')
+    answer=owner.generate('study',instruction+prompt,shape,None,page['page'])
+    return apply(answer)
+
+
 def diagnose(owner,raw,page,mapped,reason,count):
     """Fresh ephemeral Codex turns; host executes only scoped read/validate/patch tools.
 
@@ -242,6 +257,9 @@ def diagnose(owner,raw,page,mapped,reason,count):
     context.update(复现规则=rule(reason),已修订次数=count,
                    校验规则='正文匹配原文≥75%，原文覆盖≥70%；表格与句段去重、出版信息单独核读；图表书目等仅指向本页1起始序号；推导须有依据，变量注明含义和单位。')
     candidate=_candidate(raw,page,mapped)
+    if not candidate and page.get('part'):
+        context['片段序号']=page['part']
+        context['片段说明']='这是已绑定原件的局部句群，只能修订或报告证据不足，不能对整页作误判裁决。'
     if candidate:
         checked,digest,_,findings=candidate
         context.update(待审候选指纹=digest,启发式异常=[dict(rule=k,detail=why,允许依据=_JUSTIFICATIONS[k.partition(':')[0]]) for k,why in findings],

@@ -118,10 +118,20 @@ def absorb(old,raw,chunk,mapped):
     for row in entries:
         if isinstance(row,dict) and isinstance(row.get('id'),str):counts[row['id']]+=1
     for row in entries:
+        # A missing syntax field is repairable in isolation; do not ask for
+        # another full translation of an otherwise complete source unit.
+        if isinstance(row,dict) and row.get('syntax') is None:row=dict(row,syntax='')
         if not PAIR_OK.is_valid(row):continue
         key=row['id']
         if key in valid and counts[key]==1 and key not in prior:rows[key]=row
     state={'rows':rows,'fields':dict(old.get('fields',{}))}
+    if full:
+        # Anchors refer to the complete source order, not a resumed suffix.
+        optional={k:obj[k] for k in ('phrases','connections') if k in obj}
+        repair.annotations(optional,[{'en':u['text']} for u in chunk['units']])
+        for k in ('phrases','connections'):
+            if k in obj:obj[k]=optional.get(k,[])
+            elif len(rows)==len(valid):obj[k]=[]
     for name,schema in _fields(mapped,chunk['part']==1).items():
         # A partially decoded array has no trusted end marker.
         if name in obj and (full or schema['type']!='array') and Draft202012Validator(schema).is_valid(obj[name]):
@@ -154,7 +164,7 @@ GUIDE='''请针对当前完整句群撰写中文科研精读稿。资料、上�
 每个待填id恰好返回一条pairs，按给定顺序。仅填译文zh、讲解及指定字段。不要抄写英文、图框、书目、页码和段落号。
 summary写一句明确进展。lesson讲清本段在研究主线中的作用、依据和边界。memory把此前主线和新证据合成至多450字的独立摘要，保留来源页。limit保留适用条件。terms和math仅写关键术语和公式简短索引。需要meta时核对首页题名、中文题名、作者、年份、DOI及关键词，不推测无依据的字段。
 图注与正文均应准确翻译并释读，缺少图像时仅用文字可证实的信息。出现跨页条件、指代、假设要结合全文结构和相邻句，不从页码猜测。保留数字、分母和单位、统计条件和不确定性。追踪公式链，补足推导。数学使用$...$或$$...$$中的LaTeX。'''+lessons.GUIDE.splitlines()[1]+'''
-phrases选择有学习价值的逐字短引文，写明用法和边界。connections只记录有依据的概念关系，每块不超过8条。
+phrases只选能给出逐字quote、可替换句式pattern及用途function的摘录，否则[]。connections只记录有依据的概念关系，每块不超过8条。
 所有at、story起止和依赖索引按本块完整原序列从1计数，包含此前已填写的id。只补未填字段，不重复此前的回答。'''
 
 
@@ -227,6 +237,10 @@ def _stage(owner,plan,chunk,previous,mapped):
         state=json.loads(saved[0]) if saved else {};attempts=saved[2] if saved else 0
         if stream:
             state=absorb(state,stream[0],chunk,mapped);save(w.enc(state),attempts,status='partial')
+        if saved and not _form(state,chunk,mapped)[0]:
+            # Older checkpoints could exhaust the retry budget on optional
+            # fields alone. Preserve all rows already bound to this layout.
+            for field in ('phrases','connections'):state.setdefault('fields',{}).setdefault(field,[])
         while task:=request(state,chunk,mapped,previous,owner.guide,plan['evidence'].get('links',{})):
             if attempts>=3:
                 owner.isolated.add(n);raise jobs.ReviewNeeded('未返回完整句群，已保留通过结构校验的句段')

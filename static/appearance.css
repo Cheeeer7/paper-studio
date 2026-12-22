@@ -47,7 +47,7 @@
  :root[data-ps-look=reader] .toolbar .wordmark>.monogram{flex:none}
 }
 @media screen and (min-width:1041px){
- :root[data-ps-look=reader].teach-triptych .shell#top>#margin:not(.mobile):not(.floatOpen){box-sizing:border-box;height:100dvh;overflow-y:auto;overscroll-behavior:contain}
+ :root[data-ps-look=reader].teach-triptych .shell#top>#margin:not(.mobile):not(.floatOpen){box-sizing:border-box;align-self:start;height:auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 }
 :root[data-ps-look=reader] body[data-skin] :is(.prog b,.monogram){background:var(--green);color:var(--aw-reading-button)}
 :root[data-ps-look=reader] body[data-skin] :is(.lablink,.wordmark,.syn-strip b,.sp-eyebrow,.sp-concept>button,.sp-pane summary,.guide-sources button,.syn-foot button){color:var(--green)}
