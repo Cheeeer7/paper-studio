@@ -34,10 +34,26 @@
 :root[data-ps-look=reader] body{--green:var(--aw-deep);--aw-reading-soft:color-mix(in srgb,var(--green) 8%,var(--paper));--aw-reading-button:white}
 :root[data-ps-look=reader] body:is([data-skin=dark],[data-skin=dusk]){--green:var(--aw-bright);--aw-reading-button:#12212b}
 :root[data-ps-look=reader] body[data-skin]{background:var(--bg);color:var(--ink)}
-:root[data-ps-look=reader] body[data-skin] :is(.margin,#workspace,.sp-pane,.sp-head,.sp-tabs,.toolbar,.ps-head,.ps-panel,.ps-select,.peekcard){background:var(--paper);color:var(--ink);border-color:var(--line)}
+:root[data-ps-look=reader] body[data-skin] :is(.toolbar,.ps-head,.ps-panel,.ps-select,.peekcard){background:var(--paper);color:var(--ink);border-color:var(--line)}
+/* Keep the reading surface separate from the annotation rail, including on
+   previously published pages whose embedded styles predate the desk palette. */
+:root[data-ps-look=reader] body[data-skin]{--aw-notes:color-mix(in srgb,var(--aw-color) 4%,#f6f7f3)}
+:root[data-ps-look=reader] body[data-skin=paper]{--aw-notes:color-mix(in srgb,var(--aw-color) 4%,#f1ebde)}
+:root[data-ps-look=reader] body:is([data-skin=dark],[data-skin=dusk]){--aw-notes:color-mix(in srgb,var(--bg) 84%,#000)}
+:root[data-ps-look=reader] body[data-skin] #margin,
+:root[data-ps-look=reader] body[data-skin] #margin :is(#workspace,.sp-pane,.sp-head,.sp-tabs,.read-context){background:var(--aw-notes);color:var(--ink);border-color:var(--line)}
+@media screen and (min-width:581px){
+ :root[data-ps-look=reader] .toolbar a.wordmark{display:inline-flex;align-items:center;column-gap:10px;white-space:nowrap}
+ :root[data-ps-look=reader] .toolbar .wordmark>.monogram{flex:none}
+}
+@media screen and (min-width:1041px){
+ :root[data-ps-look=reader].teach-triptych .shell#top>#margin:not(.mobile):not(.floatOpen){box-sizing:border-box;height:100dvh;overflow-y:auto;overscroll-behavior:contain}
+}
 :root[data-ps-look=reader] body[data-skin] :is(.prog b,.monogram){background:var(--green);color:var(--aw-reading-button)}
 :root[data-ps-look=reader] body[data-skin] :is(.lablink,.wordmark,.syn-strip b,.sp-eyebrow,.sp-concept>button,.sp-pane summary,.guide-sources button,.syn-foot button){color:var(--green)}
-:root[data-ps-look=reader] body[data-skin] :is(.syn-strip,.peektop,nav a.active){background:var(--tint);border-color:var(--line)}
+:root[data-ps-look=reader] body[data-skin] :is(.syn-strip,.peektop){background:var(--tint);border-color:var(--line)}
+:root[data-ps-look=reader] body[data-skin] nav a:is(.active,:hover){background:var(--tint);border-left-color:var(--green)}
+:root[data-ps-look=reader] body[data-skin=light] nav a:is(.active,:hover){background:color-mix(in srgb,var(--aw-color) 7%,#f9faf3)}
 :root[data-ps-look=reader] body[data-skin] :is(.rail .legend,.syn-strip>div>span,.sp-tabs button,.peektop span,.peekcard .peektext,.studyline){color:var(--muted)}
 :root[data-ps-look=reader] body[data-skin] #workspace .sp-tabs button[aria-pressed=true]{color:var(--green)!important;border-bottom-color:var(--green)}
 :root[data-ps-look=reader] :is(#workspace .primary,.ps-experiment .ex-actions button:first-child,.toolbar button[aria-pressed=true],.at-tree .at-current){background:var(--green);border-color:var(--green);color:var(--aw-reading-button)!important}
