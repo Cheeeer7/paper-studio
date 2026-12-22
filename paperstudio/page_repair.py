@@ -130,7 +130,10 @@ def prose(page,data):
 
 
 def coverage(data,page):
-    source=prose(page,data);expected=words(source)
+    if page.get('_chunk37') and isinstance(page.get('_source37'),list):
+        source='\n'.join(row[0] for row in page['_source37'] if isinstance(row,(tuple,list)) and row and isinstance(row[0],str))
+    else:source=prose(page,data)
+    expected=words(source)
     returned=words(' '.join(p['en'] for p in data['pairs']))
     # Retain exact, correctly transcribed header lines when the draft included
     # them. Only metadata absent from the draft should be excluded from coverage.

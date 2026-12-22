@@ -3,7 +3,7 @@ window.setupSettings=({node,button,icon,host,native,closeMenu,remember})=>{
  const $=id=>document.getElementById(id),dlg=$('settings'),body=$('pref-body'),msg=$('pref-msg');
  const widths={fluid:'铺满窗口',balanced:'均衡',compact:'紧凑'};
  const titles={activity:'学习时间',process:'处理与恢复',routing:'模型分工',diagnostics:'运行诊断',cache:'本机缓存',usage:'Token绿墙',appearance:'个性化',teaching:'教学助手',plugins:'扩展',sync:'副本与同步',ai:'AI服务',data:'资料存储',reading:'阅读布局',dev:'开发者'};
- titles.about='关于 Paper Studio';
+ titles.labels='颜色标签';titles.about='关于 Paper Studio';
  let tab='ai',revision=0,busy=false,dirty=false,layout='fluid',motion='system';
  try{layout=localStorage.getItem('ps.layout')||'fluid';motion=localStorage.getItem('ps.motion')||'system'}catch{}
  function fit(d){
@@ -295,6 +295,10 @@ window.setupSettings=({node,button,icon,host,native,closeMenu,remember})=>{
    try{await Preferences36.mount(key,{body,make,group,line,call,say,act,note,toggle,perform,open,button,stale:()=>ticket!==revision||!dlg.open})}catch(e){if(ticket===revision)say(e.message,true)}return
   }
   if(key==='usage'){releaseView=TokenWall.mount(body,()=>call('usage','summary'));return}
+  if(key==='labels'){
+   try{await window.PaperLabels.mount({body,call,make,perform,say,dirty:v=>dirty=v,stale:()=>ticket!==revision||!dlg.open})}
+   catch(e){if(ticket===revision)say(e.message,true)}return
+  }
   if(key==='appearance'){
    try{releaseView=PaperAppearance.mount({body,make,act,perform,say,dirty:v=>dirty=v,stale:()=>ticket!==revision||!dlg.open})}
    catch(e){say(e.message,true)}return

@@ -67,10 +67,15 @@ def enhance(text,pid=None):
     from . import atlas
     text=atlas.enhance(text,pid)
     def asset(name):return _asset(name,(core.ROOT/'static'/name).stat().st_mtime_ns)
+    if 'id="ps-ask-media"' not in text:
+        media='<style id="ps-ask-media">'+asset('ask-media.css')+'</style><script>'+asset('ask-media.js').replace('</script','<\\/script')+'</script>'
+        text=text.replace('</head>',media+'</head>',1)
     # Refresh the bundled reader modules in memory. Old publications remain byte-for-byte
     # unchanged. Only a first-party script with both expected sentinels is replaced.
     scripts=(('state.js','const PS=(()=>{','const paper=PAPER.id,prefix='),
              ('reader.js','const $=s=>document.querySelector(s), $$=s=>','function bookmarks(){'),
+             ('studio.js','const Q=(s,root=document)=>root.querySelector','window.study={update(){'),
+             ('reading.js','const by=id=>document.getElementById(id),find=','window.paperDecorate=host=>'),
              ('course.js',"const D=JSON.parse(document.getElementById('forty-course-data').textContent)", 'window.openStudySlide=openCourse;'))
     for name,marker,check in scripts:
         pos=text.find(marker)
@@ -101,10 +106,10 @@ def enhance(text,pid=None):
         text=text[:start+8]+asset('ask.js').replace('</script','<\\/script')+text[end:]
     marker="const check=await PS.api('status');if(check.secret)"
     if marker in text:text=text.replace(marker,"const check=await PS.api('status');if(check.teaching)payload.instructions=(payload.instructions||'')+check.teaching;if(check.secret)",1)
-    if 'id="ps-teaching-360"' not in text:
-        block='<style id="ps-teaching-360">'+asset('teaching.css')+'</style><script>'+asset('teaching.js').replace('</script','<\\/script')+'</script>'
+    if 'id="ps-teaching-37-lens"' not in text:
+        block='<style id="ps-teaching-37-lens">'+asset('teaching.css')+'</style><script>'+asset('teaching.js').replace('</script','<\\/script')+'</script>'
         # Update only our own paired style and script, in memory. Never rewrite the user's publication.
-        start=max(text.rfind('<style id="ps-teaching-32">'),text.rfind('<style id="ps-teaching-33">'),text.rfind('<style id="ps-teaching-341">'))
+        start=max(text.rfind('<style id="ps-teaching-'+v+'">') for v in ('32','33','341','360'))
         end=text.find('</script>',start) if start>=0 else -1
         if start>=0 and end>start and '</style><script>' in text[start:end]:
             text=text[:start]+block+text[end+9:]

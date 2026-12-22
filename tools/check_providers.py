@@ -5,6 +5,7 @@ import secrets
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from paperstudio import providers as p
@@ -65,6 +66,31 @@ class Providers(unittest.TestCase):
         self.assertEqual(p.normalize('https://EXAMPLE.org:443/api/v1/'),'https://example.org/api/v1')
         self.assertEqual(p.normalize('https://EXAMPLE.org/api'),'https://example.org/api/v1')
         self.assertEqual(p.normalize('https://example.org:8443'),'https://example.org:8443/v1')
+
+    def test_tunnel_dns(self):
+        profile=self.form|dict(url='https://service.example.org:8443')
+        def replies(*ips):return [(0,0,0,'',(ip,8443)) for ip in ips]
+        with patch.object(p.socket,'getaddrinfo') as dns,patch.object(p,'_tunnel_route') as route:
+            for ip in ('198.18.1.15','198.19.255.1','fc00::120'):
+                dns.return_value=replies(ip)
+                route.return_value=True
+                addr=f'[{ip}]' if ':' in ip else ip
+                for method in ('models','responses','images/generations'):
+                    args=p.prepare(profile,method,{'prompt':'offline'})
+                    self.assertEqual(args['url'],f'https://{addr}:8443/v1/{method}')
+                    self.assertEqual(args['headers']['Host'],'service.example.org:8443')
+                    self.assertEqual(args['extensions']['sni_hostname'],'service.example.org')
+                self.assertRaises(ValueError,p.normalize,'https://'+addr)
+                self.assertRaises(ValueError,p._endpoint,profile['url'],'download')
+                route.return_value=False
+                self.assertRaisesRegex(ValueError,'TUN',p.prepare,profile,'models')
+            route.return_value=True
+            for ip in ('127.0.0.1','10.1.1.1','169.254.169.254','192.168.10.1','::1','fd00::1'):
+                dns.return_value=replies('198.18.1.7',ip)
+                self.assertRaises(ValueError,p.prepare,profile,'models')
+            route.return_value=False
+            dns.return_value=replies('fc00::1','1.1.1.1')
+            self.assertEqual(p.prepare(profile,'models')['url'],'https://1.1.1.1:8443/v1/models')
 
     def test_prepare(self):
         profile=self.form

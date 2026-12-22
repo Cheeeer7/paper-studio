@@ -25,12 +25,55 @@
   refresh();
   return {value:()=>inputs?.value(),lock:on=>inputs?.lock(on),refresh}
  }
- async function askText(data,out,signal){
-  const r=await good(await post('docview/ask',{...data,confirm:true},signal));const stream=r.body.pipeThrough(new TextDecoderStream()).getReader();let rest='',answer='',done=false;
-  out.textContent='正在准备讲解…';
-  while(true){const item=await stream.read();if(item.done)break;const lines=(rest+item.value).split('\n');rest=lines.pop();for(const line of lines){if(!line.trim())continue;const x=JSON.parse(line);if(x.error)throw Error(x.error);if(x.done)done=true;if(x.text){answer+=x.text;out.textContent=answer}}}
-  if(!done||!answer)throw Error('回答中断，请重试。');PaperTypeset.render(out,answer);
-  window.dispatchEvent(new CustomEvent('studio-doc-answer',{detail:{host:out,text:answer,kind:data.kind,id:data.id,anchor:data.anchor}}))
+ async function askStream(data,signal,out){
+  const r=await good(await post('docview/ask',{...data,confirm:true},signal));
+  const stream=r.body.pipeThrough(new TextDecoderStream()).getReader();let rest='',answer='',done=false;
+  if(out)out.textContent='正在准备讲解…';
+  while(true){const item=await stream.read();if(item.done)break;const lines=(rest+item.value).split('\n');rest=lines.pop();for(const line of lines){if(!line.trim())continue;const x=JSON.parse(line);if(x.error)throw Error(x.error);if(x.done)done=true;if(x.text){answer+=x.text;if(out)out.textContent=answer}}}
+  signal.throwIfAborted();if(!done||!answer.trim())throw Error('回答中断，请重试。');return answer
+ }
+ // The selection owns this conversation. Only completed text goes into the
+ // bounded follow-up window. Attachments are sent once, never auto-replayed.
+ function selectionComposer(host,identity,text,anchor='',back){
+  const group=put(host,'div'),input=put(group,'textarea'),slot=put(group,'div'),controls=put(host,'div'),out=put(host,'div','','dv-reply');
+  const initial=text?'解释这段内容，指出关键前提':'输入问题或拖入图片…';
+  input.placeholder=initial;input.rows=back?2:3;input.maxLength=2400;input.setAttribute('aria-label','选区问题');
+  const media=window.PaperAskMedia.create();let turns=[],route='',ctl,detect,closed=false;
+  const close=()=>{if(closed)return;closed=true;ctl?.abort();detect?.abort();turns=[];media.destroy();slot.replaceChildren()};
+  const mount=(last='')=>media.mount(slot,{dropZone:group,concepts:PaperAskMedia.terms(text+'\n'+last),recognize:async images=>{
+   const choice=options.value();if(!choice||closed||ctl||detect)throw Error('请先确认问读模型，或等待本次操作结束。');
+   detect=new AbortController();send.disabled=reset.disabled=true;options.lock(true);
+   try{return await askStream({...identity,...choice,images,recognize:true,text:'',question:'识别图中的概念'},detect.signal)}
+   finally{detect=null;send.disabled=!options.value();reset.disabled=false;options.lock(false)}
+  }});
+  const reset=btn('新对话',()=>{turns=[];out.replaceChildren();media.clear();mount();input.placeholder=initial;input.focus()});
+  const send=btn('发送问读',async e=>{
+   if(ctl){ctl.abort();return}
+   const choice=options.value();if(!choice||closed||detect)return;
+   const key=JSON.stringify([choice.provider,choice.revision]);if(key!==route){route=key;turns=[]}
+   const draft=input.value,{images}=media.value(),question=media.question(draft.trim())||(!turns.length&&text&&initial);
+   if(!question){input.focus();return}
+   const b=e.currentTarget;ctl=new AbortController();b.textContent='停止';options.lock(true);media.lock(true);reset.disabled=true;
+   try{
+    const answer=await askStream({...identity,...choice,text,anchor,question,history:turns,images},ctl.signal,out);
+    if(closed||!out.isConnected)return;
+    turns.push({question:question.slice(0,1600),answer:answer.slice(0,5000)});
+    while(turns.length>6||turns.length>1&&JSON.stringify(turns).length>9500)turns.shift();
+    if(input.value===draft)input.value='';input.placeholder='继续追问…';media.clear();mount(answer);
+    PaperTypeset.render(out,answer);
+    window.dispatchEvent(new CustomEvent('studio-doc-answer',{detail:{host:out,text:answer,...identity,anchor}}))
+   }catch(err){
+    if(closed)return;
+    out.textContent=err.name==='AbortError'?'已停止。':err.message;
+    if(/服务商已切换|配置已更新/.test(err.message))await options.refresh()
+   }finally{ctl=null;b.textContent='发送问读';options.lock(false);media.lock(false);reset.disabled=false}
+  },'发送问读','dv-primary');
+  send.title='仅发送当前问题、选区和本次附图；追问附带本轮问答文字 · Ctrl+Enter';
+  const options=choices(controls,identity,send);
+  if(back)controls.append(btn('返回网页',()=>{close();back()}),btn('复制',()=>navigator.clipboard.writeText(text)));
+  controls.append(send,reset);mount();
+  input.onkeydown=e=>{if(!e.isComposing&&!ctl&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send.click()}};
+  input.focus();return {abort:close}
  }
  function host(){
   const native=window.chrome?.webview;let frame,container,old,closed,web,strip,box,urlInput,prompt,active=0,count=0,side='right',size=420,queued=false,lastBox='';const tabs=new Map();
@@ -40,6 +83,7 @@
   function open(item,opts={}){
    close();old=document.activeElement;closed=opts.onClose;const kind=item.paper?'paper':'file',id=item.paper||item.id;
    if(!id)throw Error('未找到本机资料。');
+   event('studio-doc-opened',{kind,id,source:item.sha||item.sha256||item.key?.replace(/^d:/,'')});
    container=put(document.body,'section','','dv-document');container.setAttribute('aria-label','资料阅读器');
    const head=put(container,'header');head.append(btn('‹ 返回',close,'返回书架'),el('strong',item.title||item.name||'阅读资料'));
    const file=put(head,'a','另存原件');file.download=item.name||'';file.href=kind==='paper'?'/source/'+encodeURIComponent(id):'/api/imports/files/'+encodeURIComponent(id);
@@ -47,54 +91,98 @@
    const owner=frame;frame.onload=()=>{if(frame!==owner)return;frame.contentDocument?.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&frame===owner){e.preventDefault();close()}});frame.focus()};place()
   }
   function valid(raw){try{const u=new URL(/^https?:\/\//i.test(raw)?raw:'https://'+raw);if(u.protocol!=='https:'||u.port==='8765'||u.username||u.password||!u.hostname.includes('.')||/^(?:127\.|0\.|192\.168\.|10\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)|\.(?:local|localhost|internal)$/i.test(u.hostname))return '';return u.href}catch{return ''}}
-  function hide(){if(!web)return;web.hidden=true;send('hide');lastBox='';document.body.removeAttribute('data-dv-web');document.body.style.removeProperty('--dv-reserve');window.dispatchEvent(new Event('resize'))}
+  const paths={add:'M12 5v14M5 12h14',close:'M6 6l12 12M18 6L6 18',swap:'M3 7h17l-4-4M21 17H4l4 4',back:'M15 5l-7 7 7 7',forward:'M9 5l7 7-7 7',reload:'M20 11a8 8 0 1 0-2 6M20 5v6h-6',open:'M14 4h6v6M20 4l-9 9M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5',go:'M4 12h15m-6-6 6 6-6 6',up:'M5 15l7-7 7 7',down:'M5 9l7 7 7-7',globe:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18Z'};
+  function icon(name){
+   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+   svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('d',paths[name]);svg.append(path);return svg
+  }
+  function tool(name,fn,title){const b=btn('',fn,title,'dv-b-icon');b.append(icon(name));return b}
+  let webChat,origin,dock,divider,layoutSeq=0;
+  // Snap the native child to its final rectangle. Only animate the HTML chrome,
+  // not native pixels, and restore each reader independently after reflow.
+  function dockReaders(next,width){
+   const body=document.body,reserve=width+'px';
+   if((body.dataset.dvWeb||'')===next&&(!next||body.style.getPropertyValue('--dv-reserve')===reserve))return;
+   const restore=[],seq=++layoutSeq;
+   for(const f of document.querySelectorAll('#stage iframe,.dv-document iframe')){
+    if(!f.clientWidth||!f.contentDocument)continue;
+    const w=f.contentWindow,layout=w.PaperLayout,anchor=layout?.capture?.();
+    if(anchor)restore.push(()=>layout.restore(anchor));
+    else if(w.PaperDocs?.dockMarker)restore.push(w.PaperDocs.dockMarker())
+   }
+   if(next){body.dataset.dvWeb=next;body.style.setProperty('--dv-reserve',reserve)}
+   else{delete body.dataset.dvWeb;body.style.removeProperty('--dv-reserve')}
+   const align=()=>{if(layoutSeq===seq)for(const run of restore)run?.()};
+   requestAnimationFrame(()=>{align();requestAnimationFrame(align)})
+  }
+  function hide(){
+   if(!web||web.hidden)return;
+   send('hide');lastBox='';webChat?.abort();webChat=null;web.hidden=true;dockReaders('',0);window.dispatchEvent(new Event('resize'));
+   if(origin?.isConnected)origin.focus({preventScroll:true});origin=null
+  }
   function place(){
    const y=$('bar')?.getBoundingClientRect().bottom||0;container?.style.setProperty('--dv-top',y+'px');if(!web||web.hidden||queued)return;
    queued=true;requestAnimationFrame(()=>{queued=false;if(web.hidden)return;const w=clip(size,Math.min(300,innerWidth),Math.min(820,Math.max(300,innerWidth*.62)));
     web.style.setProperty('--dv-top',y+'px');web.style.width=innerWidth<740?'100vw':w+'px';web.dataset.side=side;
-    document.body.dataset.dvWeb=side;document.body.style.setProperty('--dv-reserve',innerWidth<740?'0px':w+'px');
+    dockReaders(side,innerWidth<740?0:w);
+    const title=side==='right'?'停靠到左侧':'停靠到右侧';dock.title=title;dock.setAttribute('aria-label',title);
+    if(dock.hidden!==(innerWidth<740))dock.hidden=divider.hidden=innerWidth<740;
+    divider.setAttribute('aria-valuenow',String(Math.round(w)));divider.setAttribute('aria-valuemin','300');divider.setAttribute('aria-valuemax',String(Math.round(Math.min(820,Math.max(300,innerWidth*.62)))));
     const r=box.getBoundingClientRect();const masked=document.hidden||!active||!tabs.get(active)?.url||!!document.querySelector('dialog[open],#menu:not([hidden])')||!prompt.hidden;
     const data={x:r.left,y:r.top,w:r.width,h:r.height,outer:innerWidth};const fresh=masked?'hide':active+JSON.stringify(data);if(lastBox===fresh)return;lastBox=fresh;send(masked?'hide':'box',data)
    })
   }
-  function choose(id){if(active!==id&&$('dv-site-search')){$('dv-site-search').value='';if(active)send('find',{term:''})}active=id;const x=tabs.get(id);if(!x)return;urlInput.value=x.url;strip.replaceChildren();prompt.hidden=true;box.replaceChildren();say(x.error||'',!!x.error);
+  function choose(id){webChat?.abort();webChat=null;if(active!==id&&$('dv-site-search')){$('dv-site-search').value='';if(active)send('find',{term:''})}active=id;const x=tabs.get(id);if(!x)return;urlInput.value=x.url;strip.replaceChildren();prompt.hidden=true;box.replaceChildren();say(x.error||'',!!x.error);
    for(const [key,t] of tabs){const entry=put(strip,'div','','dv-b-tab');entry.classList.toggle('dv-tab-active',key===id);
-    entry.append(btn(t.title||'新网页',()=>choose(key),t.title||'切换网页'),btn('×',()=>{send('close',{id:key});tabs.delete(key);if(!tabs.size){active=0;hide()}else choose(key===active?[...tabs.keys()].at(-1):active)},'关闭网页'))}
+    const label=btn(t.title||'新网页',()=>{if(active!==key)choose(key)},t.title||'切换网页');label.setAttribute('aria-pressed',String(key===id));
+    entry.append(label,tool('close',()=>{send('close',{id:key});tabs.delete(key);if(!tabs.size){active=0;hide()}else if(key===active)choose([...tabs.keys()].at(-1));else entry.remove()},'关闭网页'))}
+   strip.querySelector('.dv-tab-active')?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+   web.dataset.page=String(!!x.url);web.dataset.prompt='false';
    $('dv-back').disabled=!x.back;$('dv-forward').disabled=!x.forward;
-   if(!native||!x.url){const blank=put(box,'div','','dv-b-blank');put(blank,'strong',native?'查阅外部文献':'请在桌面版内嵌查看');put(blank,'p',native?'在上方输入公开 HTTPS 地址。网页与论文资料独立。':'浏览器版不会直接嵌入第三方页面，可在新标签中打开。');if(x.url&&!native){const link=put(blank,'a','在新标签中打开');link.href=x.url;link.target='_blank';link.rel='noopener noreferrer'}}
+   if(!native||!x.url){
+    const blank=put(box,'div','','dv-b-blank');blank.append(icon('globe'));
+    put(blank,'strong',x.url?new URL(x.url).hostname:'随文查阅');
+    put(blank,'p',native?'输入网址，边读边查。':'浏览器版将在新标签页打开链接。');
+    if(x.url&&!native){const link=put(blank,'a','在新标签页打开 ↗');link.href=x.url;link.target='_blank';link.rel='noopener noreferrer'}
+    else blank.append(btn('输入网址',()=>urlInput.focus()))
+   }
    place();if(!x.url)urlInput.focus()
   }
   function add(url=''){if(tabs.size>=6){say('最多保留6个网页，请先关闭一个标签。',true);return}const id=++count;tabs.set(id,{url,title:url?new URL(url).hostname:'新网页'});choose(id);if(url)send('navigate',{url})}
-  function swap(){side=side==='right'?'left':'right';place()}
+  function swap(){if(innerWidth<740)return;side=side==='right'?'left':'right';place()}
   function create(){
-   web=put(document.body,'aside','','dv-browser');web.hidden=true;web.setAttribute('aria-label','侧边网页');const top=put(web,'header');strip=put(top,'div','','dv-b-tabs');top.append(btn('＋',()=>add(),'新建网页'),btn('⇄',swap,'移到另一侧'),btn('×',hide,'收起网页'));
-   const nav=put(web,'form');const back=btn('‹',()=>send('back'),'后退'),next=btn('›',()=>send('forward'),'前进');back.id='dv-back';next.id='dv-forward';nav.append(back,next,btn('↻',()=>send('reload'),'重新加载'));urlInput=put(nav,'input');urlInput.type='text';urlInput.setAttribute('aria-label','网页地址');urlInput.autocomplete='off';urlInput.placeholder='https://…';urlInput.onfocus=()=>urlInput.select();
-   nav.append(btn('↗',()=>{const url=valid(urlInput.value);if(!url)throw Error('请填写公开 HTTPS 地址。');if(native)send('system',{url});else window.open(url,'_blank','noopener,noreferrer')},'系统浏览器打开'));
+   web=put(document.body,'aside','','dv-browser');web.hidden=true;web.setAttribute('aria-label','侧边网页');const top=put(web,'header');strip=put(top,'div','','dv-b-tabs');strip.setAttribute('aria-label','网页标签');
+   dock=tool('swap',swap,'停靠到左侧');top.append(tool('add',()=>add(),'新建网页'),dock,tool('close',hide,'收起网页'));
+   const nav=put(web,'form'),back=tool('back',()=>send('back'),'后退'),next=tool('forward',()=>send('forward'),'前进'),reload=tool('reload',()=>send('reload'),'重新加载');
+   back.id='dv-back';next.id='dv-forward';nav.append(back,next,reload);
+   for(const b of [back,next,reload]){b.hidden=!native;b.classList.add('dv-history')}
+   const address=put(nav,'div','','dv-address');urlInput=put(address,'input');urlInput.type='text';urlInput.inputMode='url';urlInput.spellcheck=false;urlInput.setAttribute('aria-label','网页地址');urlInput.autocomplete='off';urlInput.placeholder='输入 HTTPS 网址';urlInput.onfocus=()=>urlInput.select();
+   address.append(tool('go',()=>nav.requestSubmit(),'打开网址'));
+   nav.append(tool('open',()=>{const url=valid(urlInput.value.trim());if(!url)throw Error('请填写公开 HTTPS 地址。');if(native)send('system',{url});else window.open(url,'_blank','noopener,noreferrer')},'系统浏览器打开'));
    nav.onsubmit=e=>{e.preventDefault();const url=valid(urlInput.value.trim());if(!url){say('请填写公开 HTTPS 地址。',true);return}const x=tabs.get(active);if(!x)return;Object.assign(x,{url,title:new URL(url).hostname,error:''});choose(active);send('navigate',{url})};
    const actions=put(web,'div','','dv-b-actions');if(native){
     const search=el('input');search.type='search';search.maxLength=220;search.placeholder='页内查找';search.setAttribute('aria-label','查找网页内容');search.id='dv-site-search';
     let delay;search.oninput=()=>{clearTimeout(delay);const id=active;delay=setTimeout(()=>{if(id===active)send('find',{term:search.value})},240)};
     search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();send(e.shiftKey?'find-prev':'find-next')}if(e.key==='Escape'){e.preventDefault();search.value='';send('find',{term:''});say('')}};
-    actions.append(btn('引用选区',()=>send('selection'),'只读取当前选中的网页文字'),search,btn('↑',()=>send('find-prev'),'网页上一个匹配'),btn('↓',()=>send('find-next'),'网页下一个匹配'))
+    actions.append(btn('选区问读',()=>send('selection'),'只读取当前选中的网页文字','dv-quote'),search,tool('up',()=>send('find-prev'),'网页上一个匹配'),tool('down',()=>send('find-next'),'网页下一个匹配'))
    }
-   const message=put(actions,'span');message.id='dv-b-message';message.hidden=true;
-   prompt=put(web,'div','','dv-b-prompt');prompt.hidden=true;box=put(web,'div','','dv-b-box');const divider=put(web,'div','','dv-b-divider');divider.tabIndex=0;divider.setAttribute('role','separator');divider.setAttribute('aria-label','调整网页宽度');divider.setAttribute('aria-orientation','vertical');
+   const message=put(actions,'span');message.id='dv-b-message';message.setAttribute('role','status');message.hidden=true;
+   prompt=put(web,'div','','dv-b-prompt');prompt.hidden=true;box=put(web,'div','','dv-b-box');divider=put(web,'div','','dv-b-divider');divider.tabIndex=0;divider.setAttribute('role','separator');divider.setAttribute('aria-label','调整网页宽度');divider.setAttribute('aria-orientation','vertical');
    divider.onpointerdown=e=>{divider.setPointerCapture(e.pointerId);divider.onpointermove=ev=>{size=side==='right'?innerWidth-ev.clientX:ev.clientX;place()}};divider.onlostpointercapture=()=>divider.onpointermove=null;divider.ondblclick=()=>{size=420;place()};divider.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();size=web.offsetWidth+(e.key==='ArrowRight'?-24:24)*(side==='right'?1:-1);place()}};
    strip.onpointerdown=e=>{const x=e.clientX;strip.onpointermove=ev=>{if(!ev.buttons){strip.onpointermove=null;return}if(Math.abs(ev.clientX-x)>8&&!strip.hasPointerCapture(e.pointerId))strip.setPointerCapture(e.pointerId);if(side==='right'?ev.clientX<innerWidth*.28:ev.clientX>innerWidth*.72){swap();strip.onpointermove=null}}};strip.onpointerup=strip.onpointercancel=strip.onlostpointercapture=()=>strip.onpointermove=null;
    new ResizeObserver(place).observe(box);new MutationObserver(place).observe(document.body,{attributes:true,attributeFilter:['open','hidden'],subtree:true});
    addEventListener('resize',place);document.addEventListener('visibilitychange',place)
   }
   function browser(raw='',edge='right'){
-   if(!web)create();const url=raw?valid(raw):'';if(raw&&!url)throw Error('仅支持公开 HTTPS 地址。');side=edge==='left'?'left':'right';web.hidden=false;
+   if(!web)create();const url=raw?valid(raw):'';if(raw&&!url)throw Error('仅支持公开 HTTPS 地址。');
+   if(!url&&!web.hidden){if(edge===side||innerWidth<740)hide();else swap();return}
+   if(web.hidden)origin=document.activeElement;
+   side=edge==='left'?'left':'right';web.hidden=false;
    if(url){const known=[...tabs].find(([,x])=>x.url===url);if(known)choose(known[0]);else add(url)}else if(tabs.size)choose(active);else add();place()
   }
-  function selection(text){if(!text.trim()){say('请先在网页中选中文字。');return}prompt.hidden=false;prompt.replaceChildren();place();const title=put(prompt,'strong','引用所选片段'),quote=put(prompt,'blockquote',text);const input=put(prompt,'textarea');input.placeholder='说明这个概念及适用条件';input.rows=2;
-   const controls=put(prompt,'div');const out=put(prompt,'div','','dv-reply');let request;
-   const send=btn('发送问读',async e=>{
-    const q=input.value.trim()||input.placeholder;if(!confirm('仅发送上方选区与问题到问读模型？网页其余内容不会发送。'))return;
-    request=new AbortController();const b=e.currentTarget;b.disabled=true;options.lock(true);try{await askText({kind:'web',text,question:q,...options.value()},out,request.signal)}catch(err){out.textContent=err.message;if(/服务商已切换|配置已更新/.test(err.message))await options.refresh()}finally{b.disabled=!options.value();options.lock(false)}
-   });const options=choices(controls,{kind:'web'},send);
-   controls.append(btn('返回网页',()=>{request?.abort();prompt.hidden=true;place()}),btn('复制',()=>navigator.clipboard.writeText(text)),send);input.focus()
+  function selection(text){if(!text.trim()){say('请先在网页中选中文字。');return}
+   send('hide');lastBox='hide';webChat?.abort();prompt.hidden=false;prompt.replaceChildren();web.dataset.prompt='true';place();put(prompt,'strong','选区问读');put(prompt,'blockquote',text);
+   webChat=selectionComposer(prompt,{kind:'web'},text,'',()=>{prompt.hidden=true;web.dataset.prompt='false';place()})
   }
   native?.addEventListener('message',e=>{const x=e.data;if(!x||typeof x!=='object')return;
    if(x.type==='browser-open'){try{browser(x.url,side)}catch{}return}if(!tabs.has(x.id))return;
@@ -109,7 +197,7 @@
   addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||typeof e.data!=='object')return;const f=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow===e.source);if(!f||!f.src.startsWith(location.origin+'/viewer/'))return;
    const d=e.data;if(d.type==='open-experiment'&&f===frame&&typeof d.code==='string'&&d.code.length<=60000){close();event('studio-experiment',{code:d.code});return}if(['studio-doc-progress','studio-doc-ask','studio-doc-note'].includes(d.type))event(d.type,d.detail);else if(d.type==='dv-web')browser(d.url,side);else if(d.type==='dv-back'&&f===frame)close()
   });
-  document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented||document.querySelector('dialog[open]'))return;if(web&&!web.hidden){hide();e.preventDefault()}else if(frame){e.preventDefault();close()}});
+  document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented||document.querySelector('dialog[open]'))return;if(web&&!web.hidden){if(!prompt.hidden){webChat?.abort();prompt.hidden=true;web.dataset.prompt='false';place()}else hide();e.preventDefault()}else if(frame){e.preventDefault();close()}});
   document.addEventListener('click',e=>{if(container&&e.target.closest('#brand,#home,#nav button'))close()},true);
   window.PaperDocs={open,close,browser,hideBrowser:hide,toggleBrowser:(s='right')=>web&&!web.hidden&&side===s?hide():browser('',s),find:()=>frame?.contentWindow?.PaperDocs?.find()}
  }
@@ -140,7 +228,8 @@
   const fraction=here?clip(offset/Math.max(1,here.getBoundingClientRect().height),0,.999):0;
   const label=nodes[number-1]?.matches?.('h1,h2,h3,h4')?nodes[number-1].textContent.slice(0,40):'';
   const where=label|| (mode==='page'?'第'+number+'页':mode==='line'?'第'+number+'行':'第'+number+'段');
-  return {...payload,anchor,offset:clip(offset,-100000,100000),percent:clip((number-1+fraction)/Math.max(1,total),0,1),title:where,
+  const atEnd=viewer&&scroller.scrollHeight>scroller.clientHeight+1&&scroller.scrollTop+scroller.clientHeight>=scroller.scrollHeight-2;
+  return {...payload,anchor,offset:clip(offset,-100000,100000),percent:atEnd?1:clip((number-1+fraction)/Math.max(1,total),0,1),title:where,
    zoom:viewer?viewer.currentScale:ratio,fit:viewer?fit:'',rotation:viewer?.pagesRotation||0,spread:!!viewer?.spreadMode,
    x:clip(scroller.scrollLeft,0,100000),fraction:viewer?fraction:undefined,source:docstate.source,library:docstate.library}
 
@@ -202,7 +291,22 @@
   zoom.textContent=Math.round(100*ratio)+'%'
  }
  function reflow(){if(viewer&&fit){viewer.currentScaleValue=fit;zoom.textContent=Math.round(viewer.currentScale*100)+'%'}else if(mode==='page'&&!viewer&&nodes.length){const width=Math.max(...nodes.slice(0,30).map(x=>x.offsetWidth),1);page.style.zoom=clip((scroller.clientWidth-34)/width,.2,1.3)*ratio}}
- window.PaperDocs={go,find,flush};
+ function dockMarker(){
+  if(!loaded||!scroller.clientWidth||!scroller.clientHeight)return;
+  const saved=position(),n=number,here=viewer?viewer.getPageView(n-1)?.div:nodes[n-1];
+  if(!here&&!editor)return;
+  const end=scroller.scrollHeight>scroller.clientHeight&&scroller.scrollTop+scroller.clientHeight>=scroller.scrollHeight-2;
+  locked=Math.max(locked,Date.now()+140);
+  return ()=>{
+   if(!scroller.isConnected)return;
+   if(editor){const v=editor.view;v.scrollDOM.scrollTop=v.lineBlockAt(v.state.doc.line(n).from).top+saved.offset;return}
+   if(!here.isConnected)return;
+   if(end){scroller.scrollTop=scroller.scrollHeight;return}
+   const r=here.getBoundingClientRect(),offset=viewer&&saved.offset>0?r.height*saved.fraction:saved.offset;
+   scroller.scrollTop+=r.top-scroller.getBoundingClientRect().top+offset
+  }
+ }
+ window.PaperDocs={go,find,flush,dockMarker};
  async function pdfView(){
   mode='page';scroller.classList.add('dv-pdf');page.className='pdfViewer';
   const link=put(document.head,'link');link.rel='stylesheet';link.href='/dv/pdf_viewer.css';
@@ -220,6 +324,39 @@
    if(pos?.spread){viewer.spreadMode=SpreadMode.ODD;spread.textContent='单页'}
    if(pos&&pos.fit===false&&Number.isFinite(pos.zoom)){fit='';viewer.currentScale=clip(pos.zoom,.1,10)}else viewer.currentScaleValue=fit;
    zoom.textContent=Math.round(100*viewer.currentScale)+'%';requestAnimationFrame(restore)
+   const configNode=$('paper-evidence-37');if(!configNode)return;
+   let config;try{config=JSON.parse(configNode.textContent)}catch{return}
+   if(!config?.pdf)return;
+   // A sibling keeps PDF.js in charge of the page and leaves notes intact.
+   const evidence=el('div','','dv-evidence');evidence.hidden=true;side.before(evidence);
+   function capture(){
+    const n=viewer.currentPageNumber,div=viewer.getPageView(n-1)?.div;
+    if(!div)return null;
+    const r=div.getBoundingClientRect(),v=scroller.getBoundingClientRect(),y=Math.min(scroller.clientHeight*.3,160);
+    return {n,y,f:(v.top+y-r.top)/r.height,atEnd:scroller.scrollTop+scroller.clientHeight>=scroller.scrollHeight-2}
+   }
+   function onPaneChange(open,marker){
+    evidence.hidden=!open;
+    if(open&&innerWidth<1200)outline.hidden=true;
+    reflow();if(!marker)return;
+    const realign=()=>{
+     const div=viewer.getPageView(marker.n-1)?.div;if(!div)return;
+     if(marker.atEnd){scroller.scrollTop=scroller.scrollHeight;return}
+     const r=div.getBoundingClientRect();
+     scroller.scrollTop+=r.top+marker.f*r.height-scroller.getBoundingClientRect().top-marker.y
+    };realign();requestAnimationFrame(realign)
+   }
+   function locate(n,box){
+    if(!Number.isInteger(n)||n<1||n>total)return;go(n);
+    if(!box)return;
+    const div=viewer.getPageView(n-1)?.div;if(!div)return;
+    const r=div.getBoundingClientRect(),v=scroller.getBoundingClientRect();
+    scroller.scrollTop+=r.top-v.top+r.height*box[1]-Math.min(100,scroller.clientHeight*.18);
+    scroller.scrollLeft+=r.left-v.left+r.width*box[0]-Math.min(80,scroller.clientWidth*.12)
+   }
+   const detail={config,root:page,side:evidence,pdf:{viewer,root:page,toolbar:tools,events,locate,capture,onPaneChange,pageForAnchor:key=>Number(key.match(/^page=(\d+)$/)?.[1])||null}};
+   window.__paperEvidence37Pdf=detail;
+   document.dispatchEvent(new CustomEvent('evidence37:pdf-ready',{detail}))
   });
   events.on('pagechanging',e=>{number=e.pageNumber;update()});events.on('scalechanging',e=>{zoom.textContent=Math.round(100*e.scale)+'%'});
   events.on('updatefindmatchescount',e=>{const x=e.matchesCount;counter.textContent=x.current+' / '+x.total});events.on('updatefindcontrolstate',e=>{if(e.state===1)counter.textContent='无匹配'});
@@ -326,15 +463,15 @@
   await pendingDraft;if(handled===value){docstate.draft=value;handled=undefined}
  }
  window.flushReader36=async()=>{await Promise.all([flush(),saveDraft()])};
- function sidebar(name){answerController?.abort();pick.hidden=true;side.hidden=false;side.replaceChildren();const head=put(side,'header');head.append(el('strong',name),btn('×',()=>{answerController?.abort();side.hidden=true;reflow()},'关闭面板'));reflow()}
+ function sidebar(name){answerController?.abort();pick.hidden=true;if(innerWidth<1200)window.Evidence37?.close('pdf');side.hidden=false;side.replaceChildren();const head=put(side,'header');head.append(el('strong',name),btn('×',()=>{answerController?.abort();side.hidden=true;reflow()},'关闭面板'));reflow()}
  function notes(){selected=getText()||selected;sidebar('文档笔记');const anchor=position().anchor,saved=selected;const items=put(side,'div');
   if(saved)put(items,'blockquote',saved);const memo=put(items,'textarea');memo.rows=4;memo.placeholder='写下理解或疑问';memo.setAttribute('aria-label','我的笔记');memo.value=handled??docstate.draft??'';memo.maxLength=12000;memo.oninput=()=>{handled=memo.value;clearTimeout(saveTimer);saveTimer=setTimeout(()=>saveDraft().catch(e=>say(e.message,true)),350)};
   items.append(btn('保存笔记',async e=>{const b=e.currentTarget;b.disabled=true;try{clearTimeout(saveTimer);if(pendingDraft)await pendingDraft.catch(()=>{});docstate=await api('note',{anchor,quote:saved,body:memo.value});postHost('studio-doc-note',{...payload,anchor});handled='';selected='';getSelection()?.removeAllRanges();notes()}finally{b.disabled=false}},'保存笔记','dv-primary'));
   for(const row of docstate.notes){const item=put(side,'article');item.append(btn(row.anchor.replace('page=','第 ').replace('line=','行 ').replace('block=','段 '),()=>go(row.anchor)));if(row.quote)put(item,'blockquote',row.quote);put(item,'p',row.body)}memo.focus()
  }
- function ask(){const quote=getText()||selected;if(!quote){say('请先选中正文或代码。');return}if(meta.secret)return;const anchor=position().anchor;sidebar('结合选区理解');postHost('studio-doc-ask',{...payload,anchor,text:quote,title:meta.name});put(side,'blockquote',quote);const input=put(side,'textarea');input.placeholder='解释这段内容，指出关键前提';input.rows=3;input.setAttribute('aria-label','选区问题');const out=el('div','','dv-reply');let ctl;
-  const send=btn('发送问读',async e=>{if(ctl){ctl.abort();return}if(!confirm('将上方选区和问题发送给问读模型？文档其余部分不会发送。'))return;const b=e.currentTarget;ctl=answerController=new AbortController();b.textContent='停止';options.lock(true);try{await askText({...payload,...options.value(),text:quote,anchor,question:input.value.trim()||input.placeholder},out,ctl.signal)}catch(err){out.textContent=err.name==='AbortError'?'已停止。':err.message;if(/服务商已切换|配置已更新/.test(err.message))await options.refresh()}finally{ctl=null;b.textContent='发送问读';options.lock(false)}},'将选区发送给问读模型','dv-primary');
-  const options=choices(side,payload,send);side.append(send,out);input.focus()
+ function ask(){const quote=getText()||selected;if(meta.secret)return;const anchor=position().anchor;sidebar(quote?'结合选区理解':'问读');postHost('studio-doc-ask',{...payload,anchor,text:quote,title:meta.name});
+  if(quote){const material=put(side,'details');material.open=true;put(material,'summary','当前选区');put(material,'blockquote',quote)}
+  answerController=selectionComposer(side,payload,quote,anchor)
  }
  async function start(){
   [meta,docstate]=await Promise.all([load('meta').then(x=>x.json()),api('state')]);title.textContent=meta.name;title.title=meta.name;document.title=meta.name;

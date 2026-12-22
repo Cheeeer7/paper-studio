@@ -74,8 +74,52 @@
     section('成立条件',a.assumptions);section('应用实例',a.example);section('概念辨析',a.misconceptions);section('演变路径',a.history);
     const variants=x.relations.filter(v=>['improves','derived','special','alternative','contrast'].includes(v.kind));
     if(variants.length){main.append(el('h3','方法变体与取舍'));for(const r of variants){const area=el('section','','at-variant');area.append(btn(r.label+' · '+r.name,()=>load(r)));txt(area,r.why||r.brief);if(r.tradeoff)txt(area,'取舍：'+r.tradeoff);for(const anchor of r.sources||[])area.append(btn(tag(anchor),()=>visit(r.paper,anchor),'at-source'));main.append(area)}}
-    if(x.relations.length){aside.append(el('h3','概念树'));
-     const group=items=>{const area=el('div','','at-branches');for(const r of items){const b=btn('',()=>load(r),'at-branch');b.append(el('small',r.label),el('b',r.name));if(r.why)b.title=r.why;area.append(b)}if(items.length)aside.append(area)};
+    const mayAssist=!a.secret&&(!reader()||PS.host);
+    const graph=(action,data={})=>call('concept-graph',{action,paper:a.paper,sense:a.id,...data},signal);
+    const reload=async message=>{if(signal.aborted||!d.open)return;current.scroll=body.scrollTop;await show(current,true);if(stack.at(-1)===current&&d.open)status.textContent=message};
+    if(x.relations.length||mayAssist){
+     const header=el('div','','at-link-head');header.append(el('h3','概念树'));aside.append(header);
+     if(mayAssist){
+      const panel=el('div','','at-link-picker');panel.hidden=true;aside.append(panel);
+      const toggle=btn('AI整理关联',async b=>{
+       if(!panel.hidden){panel.hidden=true;b.setAttribute('aria-expanded','false');status.textContent='';return}
+       if(panel.childElementCount){panel.hidden=false;b.setAttribute('aria-expanded','true');return}
+       b.disabled=true;status.textContent='正在读取已收录概念…';
+       try{
+        const plan=await graph('candidates');if(signal.aborted)return;
+        if(!plan.items.length){status.textContent='暂无可新增的关联。';return}
+        panel.hidden=false;b.setAttribute('aria-expanded','true');status.textContent='';
+        const choice=(name,selected,detail='')=>{const l=el('label'),input=el('input');input.type='checkbox';input.checked=selected;l.append(input,el('span',name));if(detail)l.append(el('small',detail));panel.append(l);return input};
+        panel.append(el('small',`${plan.model} · 仅发送当前和所选概念的简释及短引文，可能计费。`));
+        const consent=plan.manual?choice('本次允许发送我补录的定义',false):null;
+        const checks=plan.items.map((v,i)=>choice(v.name,v.paper===a.paper&&i<6,v.paper===a.paper?'':v.code));
+        const ask=btn('生成建议',async run=>{
+         const targets=plan.items.filter((_,i)=>checks[i].checked).map(({paper,id})=>({paper,id}));
+         if(!targets.length||consent&&!consent.checked)return;
+         b.disabled=true;run.disabled=true;panel.querySelectorAll('input').forEach(n=>n.disabled=true);status.textContent='正在核对概念关系…';
+         let preview;
+         try{preview=await graph('suggest',{targets,stamp:plan.stamp,allow_manual:!!consent?.checked})}
+         finally{b.disabled=false;run.disabled=false;panel.querySelectorAll('input').forEach(n=>n.disabled=false)}
+         if(signal.aborted)return;panel.replaceChildren();status.textContent='';
+         if(!preview.items.length){panel.hidden=true;b.setAttribute('aria-expanded','false');status.textContent='没有找到依据充分的新关系。';return}
+         panel.append(el('small','建议预览 · 勾选后加入概念树'));
+         const accept=btn('添加所选',async submit=>{
+          const selected=picks.flatMap((f,i)=>f.checked?[i]:[]);if(!selected.length)return;
+          submit.disabled=true;try{const result=await graph('accept',{ticket:preview.ticket,selected});await reload(result.added?`已添加 ${result.added} 条关联。`:'没有可新增的关系。')}finally{submit.disabled=false}
+         },'at-link-confirm');
+         const picks=preview.items.map(v=>{const input=choice(v.label+' · '+v.name,false);input.onchange=()=>accept.disabled=!picks.some(f=>f.checked);panel.append(el('div',v.why,'at-link-why'),el('blockquote',v.quote));return input});
+         accept.disabled=true;panel.append(accept);aside.scrollTop=0
+        },'at-link-confirm');
+        const enable=()=>ask.disabled=!checks.some(f=>f.checked)||!!consent&&!consent.checked;
+        for(const box of panel.querySelectorAll('input'))box.onchange=enable;enable();panel.append(ask)
+       }finally{b.disabled=false}
+      },'at-assist');toggle.setAttribute('aria-expanded','false');header.append(toggle)
+     }
+     const group=items=>{const area=el('div','','at-branches');for(const r of items){
+      const b=btn('',()=>load(r),'at-branch');b.append(el('small',r.label+(r.aiLink?' · AI辅助':'')),el('b',r.name));if(r.why)b.title=r.why;area.append(b);
+      if(r.aiLink){const note=details('关联依据');note.className='at-link-evidence';note.append(el('div',r.why),el('blockquote',r.quote));
+       const remove=btn('撤销关联',async self=>{self.disabled=true;try{await graph('unlink',{link:r.aiLink});await reload('已撤销关联。')}finally{self.disabled=false}},'at-unlink');remove.setAttribute('aria-label','撤销与'+r.name+'的关联');note.append(remove);area.append(note)}
+     }if(items.length)aside.append(area)};
      const before=r=>!r.reverse&&['prerequisite','category','calculation','derived','special','improves'].includes(r.kind);
      group(x.relations.filter(before));aside.append(el('div',a.name,'at-root'));group(x.relations.filter(r=>!before(r)));
      if(stack.length>1)aside.append(btn('返回最初概念',()=>{stack.splice(1);return show(stack[0],true)},'at-back'))

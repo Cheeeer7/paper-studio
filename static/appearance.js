@@ -39,14 +39,34 @@
  function snapshot(v){try{const {image,...colors}=v;localStorage.setItem(key,JSON.stringify(colors))}catch{}}
  function frame(doc){
   if(!doc?.documentElement||!doc.body||doc.location.origin!==location.origin)return;
-  const kind=doc===document?'desk':doc.getElementById('dv-root')?'doc':doc.getElementById('paper-data')?'reader':doc.getElementById('rows')?'home':'';
-  if(!kind)return;const root=doc.documentElement,custom=active.mode!=='auto'||active.color!==DEFAULT.color;
-  if(!custom){if(!root.hasAttribute('data-ps-look'))return;for(const name of ['psLook','psScheme'])delete root.dataset[name];for(const k of ['--aw-bright','--aw-deep','--aw-color'])root.style.removeProperty(k);return}
-  if(doc!==document&&!doc.getElementById('ps-appearance-style')){
+  const kind=doc.getElementById('dv-root')?'doc':doc.getElementById('paper-data')?'reader':doc.getElementById('rows')?'home':doc.getElementById('shelf-rail')?'desk':'';
+  if(!kind)return;const root=doc.documentElement;
+  if(kind!=='desk'&&!doc.getElementById('ps-appearance-style')){
    const l=doc.createElement('link');l.id='ps-appearance-style';l.rel='stylesheet';l.href='/static/appearance.css';doc.head.append(l)
   }
   root.dataset.psLook=kind;root.dataset.psScheme=active.mode==='auto'?(SYSTEM.matches?'dark':'light'):active.mode;
-  root.style.setProperty('--aw-bright',tone(active.color,true));root.style.setProperty('--aw-deep',tone(active.color,false));root.style.setProperty('--aw-color',active.color)
+  root.style.setProperty('--aw-bright',tone(active.color,true));root.style.setProperty('--aw-deep',tone(active.color,false));root.style.setProperty('--aw-color',active.color);
+  if(kind==='reader'){
+   const theme=doc.defaultView.PaperLayout?.value?.theme||'auto';
+   if(theme==='auto'&&doc.body.dataset.skin!==root.dataset.psScheme)doc.body.dataset.skin=root.dataset.psScheme
+  }
+ }
+ // A hosted reader can also be opened directly, outside the desk. Use only the
+ // small palette snapshot in that case: never open the wallpaper store here.
+ if(!document.getElementById('shelf-rail')){
+  const apply=()=>{
+   if(parent!==window)try{if(parent.PaperAppearance){parent.PaperAppearance.frame(document);return}}catch{}
+   try{active=clean(JSON.parse(localStorage.getItem(key)))}catch{}
+   frame(document)
+  };
+  apply();SYSTEM.addEventListener('change',apply);
+  addEventListener('storage',e=>{if(e.key===key||e.key==='paper-studio.reading.3')apply()});
+  // Already published readers embed an older layout.js that derives auto mode
+  // from the OS. Restore the desk palette on its skin changes, without reflow.
+  if(document.getElementById('paper-data')&&!window.PaperLayout?.schemeAware){
+   new MutationObserver(apply).observe(document.body,{attributes:true,attributeFilter:['data-skin']})
+  }
+  return
  }
  function paint(v){
   const previous=active;active=v;
@@ -111,7 +131,7 @@
   for(const [y,row] of [[0,'上'],[50,'中'],[100,'下']])for(const [x,col] of [[0,'左'],[50,'中'],[100,'右']]){
    const text=x===50&&y===50?'居中':col+(y===50?'侧':row);const b=button(grid,'',()=>update({x,y}));b.title=text;b.setAttribute('aria-label',text);b.dataset.x=x;b.dataset.y=y;add(b,'i')
   }
-  add(host,'p','背景仅在书架和知识库空白区显示，正文保留阅读纸色。图片在本机压缩保存，不上传。','pref-hint');
+  add(host,'p','背景图仅保存在本机；正文默认跟随界面，也可在阅读布局中单独选纸色。','pref-hint');
   const footer=add(host,'footer','','aw-foot');const reset=button(footer,'恢复默认',()=>update({...DEFAULT,revision:draft.revision}));
   const undo=button(footer,'撤销',()=>{draft=saved;say('');sync()});const save=button(footer,'保存外观',()=>perform(async()=>{
    const value=clean(draft);if(state.conflicted){say('其他窗口已更改外观。请撤销后重试。',true);return}

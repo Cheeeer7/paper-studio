@@ -249,9 +249,8 @@ def register(mcp,READ):
                     if format in ('both',ext):
                         file=dest/(paper_id+'.'+ext)
                         if ext=='html':
-                            from .optimize import full_html
-                            from .teaching import enhance
-                            file.write_text(enhance(full_html(current),paper_id),encoding='utf8',newline='')
+                            from .delivery import offline_reader
+                            file.write_text(offline_reader(current,paper_id),encoding='utf8',newline='')
                         else:shutil.copyfile(current/n,file)
                         files.append(str(file))
                 return dict(files=files,revision=revision)

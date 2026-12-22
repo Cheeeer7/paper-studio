@@ -1,6 +1,12 @@
 'use strict';
 window.TokenWall=(()=>{
- const fmt=n=>Number(n).toLocaleString('zh-CN');
+ const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumSignificantDigits:3});
+ const fmt=n=>compact.format(n),exact=n=>Number(n).toLocaleString('zh-CN')+' tokens';
+ function cacheRate(cached,input){
+  if(!input)return '—';
+  const p=100*cached/input;
+  return p>0&&p<.1?'<0.1%':p<100&&p>99.9?'>99.9%':Number(p.toFixed(1))+'%'
+ }
  const stamp=d=>d.toISOString().slice(0,10),asDate=s=>new Date(s+'T00:00:00Z');
  function shift(s,n){const d=asDate(s);d.setUTCDate(d.getUTCDate()+n);return stamp(d)}
  function make(root,tag,cls='',text=''){
@@ -48,8 +54,8 @@ window.TokenWall=(()=>{
    }
    const b=action(grid,'',()=>describe(i),'tw-day tw-l'+level(value));
    b.tabIndex=-1;b.style.gridColumn=column;b.style.gridRow=row;b.dataset.day=key;
-   const label=key+'　'+(r?`${fmt(value)} tokens · ${fmt(r.calls)}次`:(key<data.since?'未开始记录':'未记录用量'));
-   b.setAttribute('aria-label',label);b.title=label;
+   const label=key+'　'+(r?`${fmt(value)} tokens · ${fmt(r.calls)}次 · 缓存命中率 ${cacheRate(r.cached,r.cache_input)}`:(key<data.since?'未开始记录':'未记录用量'));
+   b.setAttribute('aria-label',label);b.title=r?label.replace(fmt(value)+' tokens',exact(value)):label;
    b.onpointerenter=e=>{if(e.pointerType==='mouse')read.textContent=label};
    b.onfocus=()=>describe(i);b.onkeydown=e=>{
     const target=({ArrowLeft:i-7,ArrowRight:i+7,ArrowUp:i-1,ArrowDown:i+1,Home:0,End:364})[e.key];
@@ -63,23 +69,27 @@ window.TokenWall=(()=>{
  function details(host,data,n){
   const period=data.periods[n],rows=data.days.filter(d=>d.day>=shift(data.today,1-n)),volume=sum(rows),calls=sum(rows,'calls');
   const input=sum(rows,'input'),out=sum(rows,'output'),cached=sum(rows,'cached'),reason=sum(rows,'reasoning');
+  const eligible=rows.reduce((n,r)=>n+(r.cache_input??(r.cached?r.input:0)),0);
   host.replaceChildren();
   if(!volume){make(host,'p','tw-empty',`最近${n}天还没有已报告的用量。完成一次收录、精读或问读后，绿墙会自动更新。`);return}
   const line=make(host,'div','tw-line'),value=make(line,'strong','tw-volume',fmt(volume)+' tokens');
-  value.title=`${fmt(calls)}次请求`;make(line,'span','tw-muted',`${fmt(calls)}次 · 活跃${fmt(rows.length)}天`);
+  value.title=exact(volume);make(line,'span','tw-muted',`${fmt(calls)}次 · 活跃${fmt(rows.length)}天`);
   const peak=rows.reduce((a,b)=>a.total>b.total?a:b),top=period.purposes[0];
   const summary=[];
   if(top)summary.push(top.name+'占'+share(top.total,volume));
   if(period.previousDays===n&&period.previous){const diff=volume/period.previous-1;
    summary.push(Math.abs(diff)<.005?`与前${n}天基本持平`:`比前${n}天${diff>0?'多':'少'}${fmt(Math.round(Math.abs(diff)*100))}%`)}
   else if(rows.length>1){const d=asDate(peak.day);summary.push(`${d.getUTCMonth()+1}月${d.getUTCDate()}日用量最高（${fmt(peak.total)}）`)}
-  if(cached&&input)summary.push('已报告输入中'+share(cached,input)+'命中缓存');
   if(summary.length)make(host,'p','tw-insight',summary.join('，')+'。');
   if(input||out){
    const split=make(host,'div','tw-parts');
    for(const [name,val,sub] of [['输入',input,cached?`含缓存 ${fmt(cached)}`:''],['输出',out,reason?`含推理 ${fmt(reason)}`:''],['每次平均',Math.round(volume/calls),'']]){
-    const part=make(split,'div');make(part,'small','',name);make(part,'b','',val?fmt(val):'—');if(sub)make(part,'small','',sub)
+    const part=make(split,'div');make(part,'small','',name);make(part,'b','',val?fmt(val):'—').title=exact(val);if(sub)make(part,'small','',sub)
    }
+   const rate=make(split,'div','tw-rate');
+   make(rate,'small','','缓存命中率');make(rate,'b','',cacheRate(cached,eligible));
+   rate.title=eligible?`缓存输入 ${exact(cached)} ÷ 已报告缓存明细的输入 ${exact(eligible)}`:'未报告缓存明细';
+   if(eligible<input)make(rate,'small','',eligible?'部分记录':'未报告')
   }else make(host,'small','tw-unknown',`平均每次 ${fmt(Math.round(volume/calls))} tokens，模型未提供输入与输出明细。`);
   if(input+out&&volume>input+out)make(host,'small','tw-unknown',fmt(volume-input-out)+' tokens未报告输入输出明细。');
   const tables=make(host,'div','tw-tables');
@@ -87,20 +97,20 @@ window.TokenWall=(()=>{
    const table=make(tables,'section');make(table,'strong','',title);const group=series.slice(0,4),rest=volume-sum(group);
    if(rest>0)group.push({name:'其余',total:rest});
    for(const item of group){const row=make(table,'div','tw-entry'),h=make(row,'div','tw-line');
-    const label=make(h,'span','',item.name);label.title=item.name;make(h,'span','',fmt(item.total));
+    const label=make(h,'span','',item.name);label.title=item.name;make(h,'span','',fmt(item.total)).title=exact(item.total);
     const meter=make(row,'div','tw-meter');make(meter,'i').style.width=(100*item.total/volume)+'%';meter.title=share(item.total,volume)
    }
   }
  }
  function render(root,data,period,change,refresh){
   const hero=make(root,'header','tw-hero'),kpi=make(hero,'div','tw-primary');make(kpi,'small','','累计用量');
-  const total=make(kpi,'div','tw-total',fmt(data.lifetime));make(total,'span','','tokens');
+  const total=make(kpi,'div','tw-total',fmt(data.lifetime));total.title=exact(data.lifetime);make(total,'span','','tokens');
   const tools=make(hero,'div','tw-actions');
   const update=action(tools,'',refresh,'tw-refresh');update.title='刷新本机统计';update.setAttribute('aria-label',update.title);
   update.innerHTML='<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>';
   const kpis=make(root,'div','tw-kpis'),today=asDate(data.today);
   for(const [name,start] of [['今天',data.today],['本周',shift(data.today,-((today.getUTCDay()+6)%7))],['本月',data.today.slice(0,7)+'-01']]){
-   const cell=make(kpis,'span');make(cell,'small','',name);make(cell,'b','',fmt(sum(data.days.filter(d=>d.day>=start))))
+   const cell=make(kpis,'span'),count=sum(data.days.filter(d=>d.day>=start));make(cell,'small','',name);make(cell,'b','',fmt(count)).title=exact(count)
   }
   const chart=make(root,'section','tw-chart');wall(chart,data);
   const toolbar=make(root,'div','tw-line tw-heading');make(toolbar,'strong','','用量分析');

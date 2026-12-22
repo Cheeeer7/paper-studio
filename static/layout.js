@@ -6,13 +6,14 @@ const spec={
  enW:['英文行长',70,45,90,1,'ch'],zhW:['中文行长',36,24,48,1,'em'],para:['段落间距',.9,.4,2,.1,'em']
 };
 const defaults={theme:'auto',mode:'auto',...Object.fromEntries(Object.entries(spec).map(([k,a])=>[k,a[1]]))};
-const themes={auto:'跟随系统',light:'晨白',paper:'暖纸',dusk:'暮灰',dark:'深夜'};
+const themes={auto:'跟随界面',light:'晨白',paper:'暖纸',dusk:'暮灰',dark:'深夜'};
 const key='paper-studio.reading.3';
 let settings={...defaults};
 try{Object.assign(settings,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
 const paper=document.getElementById('paper-data');
 const pairs=paper?[...document.querySelectorAll('main .pair')]:[];
 const dark=matchMedia('(prefers-color-scheme:dark)');
+function skin(){return settings.theme==='auto'?(document.documentElement.dataset.psScheme||(dark.matches?'dark':'light')):settings.theme}
 function capture(){
  const m=document.querySelector('main')?.getBoundingClientRect();
  if(!paper||!m||scrollY<1)return null;
@@ -40,7 +41,7 @@ function update(next,keep=true){
  }
  if(!Object.hasOwn(themes,settings.theme))settings.theme='auto';
  if(paper){
-  document.body.dataset.skin=settings.theme==='auto'?(dark.matches?'dark':'light'):settings.theme;
+  document.body.dataset.skin=skin();
   document.body.dataset.reading=settings.mode;
   arrange();restore(anchor)
  }
@@ -60,7 +61,7 @@ function mount(parent){
   }
   const sample=add('div',group,'','type-example');
   add('p',sample,'The bias varies with terrain aspect.');add('p',sample,'高差偏差随坡向而变化。');
-  function preview(){sample.dataset.skin=settings.theme==='auto'?(dark.matches?'dark':'light'):settings.theme}
+  function preview(){sample.dataset.skin=skin()}
   preview();
   for(const [k,[name,,min,max,step,unit]] of Object.entries(spec)){
    const row=add('label',group,'','type-param');
@@ -75,7 +76,7 @@ function mount(parent){
  }
  draw()
 }
-window.PaperLayout={mount,update,capture,restore,get value(){return {...settings}}};
+window.PaperLayout={schemeAware:true,mount,update,capture,restore,get value(){return {...settings}}};
 if(paper){
  const lessons=PAPER.lessons||{};let prior=null;
  for(const el of pairs){

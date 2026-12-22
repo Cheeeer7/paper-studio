@@ -6,6 +6,7 @@ that scales with the length of a manuscript runs outside the UI database lease.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
 import time
@@ -34,6 +35,11 @@ CREATE TABLE IF NOT EXISTS concept_edges(
     pid TEXT NOT NULL,src TEXT NOT NULL,dst TEXT NOT NULL,kind TEXT NOT NULL,detail TEXT NOT NULL,
     PRIMARY KEY(pid,src,dst,kind));
 CREATE INDEX IF NOT EXISTS concept_incoming ON concept_edges(pid,dst);
+-- Human-confirmed links are durable overlays, not rebuildable index tables.
+CREATE TABLE IF NOT EXISTS concept_links37(
+    link_id TEXT PRIMARY KEY, lhs TEXT NOT NULL, rhs TEXT NOT NULL, payload TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS concept_links37_lhs ON concept_links37(lhs);
+CREATE INDEX IF NOT EXISTS concept_links37_rhs ON concept_links37(rhs);
 CREATE INDEX IF NOT EXISTS concept_saved ON records(k,rid,deleted,pid);
 CREATE INDEX IF NOT EXISTS term_aliases_pid ON term_aliases(pid,sense_id);
 """
@@ -209,6 +215,40 @@ def invalidate(pid):
     return prewarm(True)
 
 
+def personal_terms(c, *, pid='', sense='', privacy='', query='', favorites=False):
+    """Local reader overlay only. Never copy user definitions into the public index."""
+    where=["r.k='personal'", "r.deleted=0", "r.rid GLOB 'manual-*'"]
+    args=[]
+    if pid:where.append('r.pid=?');args.append(pid)
+    if sense:where.append('r.rid=?');args.append(sense)
+    if privacy:where.append('p.secret=?');args.append(int(privacy=='private'))
+    sql="""SELECT r.pid,r.rid,r.payload,p.secret,p.title,p.code,b.rid,m.payload
+           FROM records r JOIN concept_sources p ON p.pid=r.pid
+           LEFT JOIN records b ON b.pid=r.pid AND b.k='bookmark' AND b.rid='concept:'||r.rid AND b.deleted=0
+           LEFT JOIN records m ON m.pid=r.pid AND m.k='term' AND m.rid=r.rid AND m.deleted=0
+           WHERE """+' AND '.join(where)+' ORDER BY r.updated DESC,r.pid,r.rid'
+    allowed={}
+    for paper,key,payload,secret,title,code,star,memo in c.execute(sql,args):
+        if favorites and not star:continue
+        if not re.fullmatch(r'manual-[a-f0-9-]{36}',key):continue
+        info=json.loads(payload)
+        if not isinstance(info,dict) or info.get('type')!='definition':continue
+        name,brief,anchor=(info.get(k) for k in ('name','body','anchor'))
+        if not all(isinstance(v,str) and v.strip() for v in (name,brief,anchor)):continue
+        if len(name)>180 or len(brief)>4000 or not re.fullmatch(r'[\w.=-]{1,120}',anchor):continue
+        if paper not in allowed:allowed[paper]=published(core.LIB/paper) and w.private(paper)==bool(secret)
+        if not allowed[paper]:continue
+        note=json.loads(memo) if memo else {}
+        note=str(note.get('memo') or '') if isinstance(note,dict) else ''
+        quote=str(info.get('quote') or '')[:180]
+        loc=str(info.get('code') or code)[:150]
+        if query and query not in normalize_alias(' '.join([name,quote,brief,note,loc])):continue
+        yield dict(id=key,paper=paper,name=name,brief=brief,code=loc,origin='个人补充',domain='个人补充',
+                   paper_title=title,paper_code=code,secret=bool(secret),memo=note,manual=True,
+                   aliases=[quote] if quote and quote!=name else [],sources=[anchor],anchors=[anchor],
+                   sources_count=1,favorite=bool(star))
+
+
 def page(d,human=False):
     """A bounded list; private notes and bookmarks never enter developer/MCP responses."""
     limit=d.get('limit',48);offset=d.get('offset',0);pid=d.get('paper') or ''
@@ -237,6 +277,9 @@ def page(d,human=False):
             secret=w.private(pid)
             if (secret and (not human or privacy=='public')) or (privacy=='private' and not secret):raise PermissionError()
             ensure(c,core.LIB/pid,secret)
+            if human and str(d['sense']).startswith('manual-'):
+                item=next(personal_terms(c,pid=pid,sense=d['sense']),None)
+                if item:return item
             row=c.execute('select body,spans from concept_details join concept_occurrences using(pid,sense_id) where pid=? and sense_id=?',(pid,d['sense'])).fetchone()
             if not row:raise ValueError('找不到该词义，请刷新列表')
             return dict(json.loads(row[0]),**json.loads(row[1]))
@@ -273,8 +316,13 @@ def page(d,human=False):
         else:
             total=c.execute('select count(*)'+sql,args).fetchone()[0]
             query='select s.pid,s.info,p.secret,p.title,p.code,'+personal+','+favorite+',1'+sql+' order by s.pid,s.ordinal limit ? offset ?'
-        items=[];checked={}
-        for row in c.execute(query,[*args,limit,offset]):
+        items=[];checked={};personal_count=0
+        if human:
+            for item in personal_terms(c,pid=pid,privacy=privacy,query=q,favorites=d.get('favorites') is True):
+                if offset<=personal_count<offset+limit:items.append(item)
+                personal_count+=1
+            total+=personal_count
+        for row in c.execute(query,[*args,limit-len(items),max(0,offset-personal_count)]):
             paper=row[0]
             if paper not in checked:checked[paper]=published(core.LIB/paper) and bool(row[2])==w.private(paper)
             if not checked[paper]:continue
@@ -289,6 +337,8 @@ def page(d,human=False):
             # No identifying metadata from another privacy filter. Local 'all'
             # is explicitly a human-only mode, never available to agents.
             papers=[dict(id=r[0],title=r[1],code=r[2],secret=bool(r[3]),published=True)
-                    for r in c.execute('SELECT pid,title,code,secret FROM concept_sources WHERE n>0 ORDER BY pid')
+                    for r in c.execute("""SELECT pid,title,code,secret FROM concept_sources p WHERE n>0 OR EXISTS
+                                      (SELECT 1 FROM records r WHERE r.pid=p.pid AND r.k='personal'
+                                       AND r.deleted=0 AND r.rid GLOB 'manual-*') ORDER BY pid""")
                     if not privacy or bool(r[3])==(privacy=='private')]
         return dict(items=items,total=total,limit=limit,offset=offset,progress=progress,papers=papers)

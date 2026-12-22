@@ -22,7 +22,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 UPSTREAM = "api.openai.com"
 PATHS = {"/v1/models": "GET", "/v1/responses": "POST"}
-BODY_LIMIT = 512 * 1024
+BODY_LIMIT = 4 * 1024 * 1024
+TEXT_LIMIT = 512 * 1024
 OUTPUT_LIMIT = 12 * 1024 * 1024
 IDLE_SECONDS = 2 * 3600
 SESSION_SECONDS = 8 * 3600
@@ -117,6 +118,29 @@ def valid_tool(defn, *, declaration):
             and defn["name"] in PAPER_FUNCTIONS and defn.keys() <= allowed)
 
 
+def ask_content(prompt, images):
+    """Only locally re-encoded in-memory images; never fetch URLs from a prompt."""
+    if not isinstance(images,list) or len(images)>3:
+        raise ValueError('每次最多添加3张图片。')
+    if not images:return prompt
+    import base64, io
+    from PIL import Image
+    parts=[{'type':'input_text','text':prompt}]
+    prefix='data:image/jpeg;base64,'
+    for data in images:
+        if not isinstance(data,str) or len(data)>1000000 or not data.startswith(prefix):
+            raise ValueError('请重新选择本地图片。')
+        try:
+            buf=base64.b64decode(data[len(prefix):],validate=True)
+            with Image.open(io.BytesIO(buf),formats=('JPEG',)) as image:
+                if max(image.size)>1800 or not buf.endswith(b'\xff\xd9'):raise ValueError
+                image.verify()
+        except (ValueError,OSError,Image.DecompressionBombError):
+            raise ValueError('图片无效或尺寸过大。') from None
+        parts.append({'type':'input_image','image_url':data})
+    return parts
+
+
 def valid_payload(payload):
     if not isinstance(payload, dict) or not isinstance(payload.get("model"), str):
         return False
@@ -124,6 +148,22 @@ def valid_payload(payload):
         "model", "input", "instructions", "max_output_tokens", "stream", "store", "reasoning",
         "text", "temperature", "top_p", "tools", "tool_choice", "include", "parallel_tool_calls",
     }:
+        return False
+    images=[]
+    if isinstance(payload['input'],list):
+        for item in payload['input']:
+            if not isinstance(item,dict) or item.get('type')=='input_image':return False
+            content=item.get('content')
+            if not isinstance(content,list):continue
+            for part in content:
+                if not isinstance(part,dict):return False
+                if part.get('type')=='input_image':
+                    if item.get('role')!='user' or set(part)!={'type','image_url'}:return False
+                    images.append(part['image_url'])
+    if images:
+        try:ask_content('',images)
+        except ValueError:return False
+    if len(json.dumps(payload,ensure_ascii=False,separators=(',',':')).encode('utf8'))-sum(map(len,images))>TEXT_LIMIT:
         return False
     tools = payload.get("tools", [])
     include = payload.get("include", [])

@@ -13,7 +13,7 @@ import contextlib
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
 
-from . import core, workspace as w, pipeline, providers, usage, recovery, page_repair as repair
+from . import core, workspace as w, pipeline, providers, usage, recovery, page_repair as repair, chunks37
 from .pipeline import MODES, LABELS
 from . import study_review as reviewer
 
@@ -26,7 +26,7 @@ ACTIVE = {}
 LIVE = {}
 CLOSING = False
 WAKE=None
-SCHEMA = recovery.SCHEMA + repair.SCHEMA + reviewer.SCHEMA + """
+SCHEMA = recovery.SCHEMA + repair.SCHEMA + reviewer.SCHEMA + chunks37.SCHEMA + """
 CREATE TABLE IF NOT EXISTS study_options(pid TEXT PRIMARY KEY,story INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS study_settings(k TEXT PRIMARY KEY,v INTEGER);
 CREATE TABLE IF NOT EXISTS study_jobs(
@@ -170,7 +170,7 @@ def restrict(pid):
         c.executescript(SCHEMA)
         if pid in ACTIVE: ACTIVE[pid].stop()
         usage.forget(pid,c)
-        for table in ('study_jobs','study_pages','study_memory','study_archive','study_options','study_drafts','study_parts','study_recovery','study_streams','study_diagnosis','study_limits','study_tool_calls','study_local_only','study_verdicts'):
+        for table in ('study_jobs','study_pages','study_memory','study_archive','study_options','study_drafts','study_parts','study_recovery','study_streams','study_diagnosis','study_limits','study_tool_calls','study_local_only','study_verdicts','study_chunks37','study_plans37'):
             c.execute('DELETE FROM '+table+' WHERE pid=?',(pid,))
 
 
@@ -341,6 +341,9 @@ def _request(c,pid,p,info,rec,mode):
     for table in ('study_streams','study_recovery'):c.execute('DELETE FROM '+table+' WHERE pid=?',(pid,))
     c.execute('INSERT OR REPLACE INTO study_jobs VALUES(?,?,?,?,?,?,?,?,?,?)',
               (pid,uuid.uuid4().hex,source,mode,'waiting',done,total,'等待处理',w.stamp(),tokens))
+    run = c.execute('SELECT run FROM study_jobs WHERE pid=?',(pid,)).fetchone()[0]
+    if mode in ('study','study_deck') and info.get('source_type') != 'abstract':
+        chunks37.register(c,pid,run,info)
 
 
 def _option(c,pid,p,requested):
@@ -1090,7 +1093,8 @@ class Worker(threading.Thread):
             def guard():
                 with w.db() as c:self.target(c);self.check_source()
             try:
-                reviewer.verify_publication(self,result['pages'])
+                reviewed=[{k:v for k,v in row.items() if k!='_evidence37'} for row in result['pages']]
+                reviewer.verify_publication(self,reviewed)
                 lessons.build_release(pid,result['pages'],result['memory'],guard=guard)
             except ValueError as exc:
                 reviewer.record(self,0,'出版验证','候选稿预检','待核对',0,defect=True)
@@ -1156,7 +1160,12 @@ class Worker(threading.Thread):
                     raise JobError('原件已保存；已有手工源稿，请先确认并出版，不会自动覆盖')
             if self.job['mode']=='catalog':self.catalog(p,info)
             else:
-                if not (study and released):self.pages(p)
+                used37=False
+                if study and not released and chunks37.registered(self):
+                    with w.db() as c:
+                        complete={r[0] for r in c.execute('SELECT n FROM study_pages WHERE pid=?',(pid,))}
+                    used37=chunks37.process(self,p,info,complete)
+                if not used37 and not (study and released):self.pages(p)
                 self.finalize(p,info)
         except Exception as exc:
             with w.GUARD, w.db() as c:

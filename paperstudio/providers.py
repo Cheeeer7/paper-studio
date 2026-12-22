@@ -104,7 +104,7 @@ def _public_ip(address):
     if (not ip.is_global or ip.is_multicast or ip.is_reserved or ip.is_loopback
         or ip.is_link_local or ip.is_unspecified
         or ip.version==6 and (ip.ipv4_mapped or ip.sixtofour or ip.teredo or ip in ipaddress.ip_network('64:ff9b::/96'))):
-        raise ValueError('服务地址必须指向公网 HTTPS 服务')
+        raise ValueError('服务地址指向本机、内网或保留地址，请检查服务域名和 DNS 配置。')
     return ip
 
 
@@ -138,6 +138,33 @@ def normalize(value):
     return 'https://'+host+(f':{port}' if port and port!=443 else '')+path
 
 
+_FAKE_POOLS=(ipaddress.ip_network('198.18.0.0/15'),ipaddress.ip_network('fc00::/18'))
+
+
+def _tunnel_route(ip):
+    """Ask the local Windows IP Helper for this destination's route; no network I/O."""
+    if os.name!='nt':return False
+    import ctypes as ct
+    import struct
+    try:
+        api=ct.WinDLL('iphlpapi.dll',winmode=0x800)  # System32 only
+        # sockaddr_in / sockaddr_in6, port 0. No DNS re-resolution or proxy probing.
+        raw=(struct.pack('=HH4s8x',socket.AF_INET,0,ip.packed) if ip.version==4 else
+             struct.pack('=HHI16sI',socket.AF_INET6,0,0,ip.packed,0))
+        idx=ct.c_uint32()
+        luid=ct.c_uint64()
+        route=api.GetBestInterfaceEx
+        route.argtypes=(ct.c_void_p,ct.POINTER(ct.c_uint32))
+        convert=api.ConvertInterfaceIndexToLuid
+        convert.argtypes=(ct.c_uint32,ct.POINTER(ct.c_uint64))
+        if route(ct.create_string_buffer(raw),ct.byref(idx)) or not idx.value:return False
+        if convert(idx,ct.byref(luid)):return False
+        # NET_LUID.Info.IfType: IF_TYPE_PROP_VIRTUAL (Wintun) or IF_TYPE_TUNNEL.
+        return luid.value >> 48 in (53,131)
+    except (OSError,AttributeError,ct.ArgumentError):
+        return False
+
+
 def _endpoint(url, method):
     """Check every address then pin the connection to the validated IP, retaining TLS SNI."""
     u=urlsplit(normalize(url))
@@ -147,7 +174,22 @@ def _endpoint(url, method):
         raise ValueError('无法解析服务商域名，请检查网络与基础地址') from None
     if not addresses:
         raise ValueError('服务商域名没有可用地址')
-    ips=[_public_ip(a[4][0]) for a in addresses]
+    ips=[]
+    # A configured HTTPS provider may use TUN fake DNS. Never grant this
+    # exception to provider-supplied downloads, literal IPs or arbitrary LANs.
+    try:ipaddress.ip_address(u.hostname)
+    except ValueError:provider=method in ('models','responses','images/generations')
+    else:provider=False
+    for address in dict.fromkeys(a[4][0] for a in addresses):
+        ip=ipaddress.ip_address(address)
+        if provider and any(ip in pool for pool in _FAKE_POOLS):
+            # normalize() already rejected non-public IP literals. An inactive
+            # virtual family must not mask a valid, independently pinned answer.
+            if _tunnel_route(ip):ips.append(ip)
+        else:
+            ips.append(_public_ip(ip))
+    if not ips:
+        raise ValueError('HTTPS 域名解析到了虚拟地址，但没有对应的 TUN 路由。请启用虚拟网卡或将该域名设为真实 DNS 解析。')
     ip=min(ips,key=lambda x:x.version)
     host=f'[{ip}]' if ip.version==6 else str(ip)
     target='https://'+host+(f':{u.port}' if u.port else '')+u.path+'/'+method

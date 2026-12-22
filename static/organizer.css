@@ -21,5 +21,15 @@
 @media(max-width:660px){#shelf .color-tools{order:5;flex:1 0 100%;justify-content:space-between}#shelf .color-tools button{width:11.1%}#shelf #shelf-batch{position:sticky;top:5px}#shelf .row .desc{flex-basis:calc(100% - 40px)}.paper-colors{margin-right:6px;gap:4px}}
 @media(prefers-reduced-motion:reduce){.paper-colors .paper-dot{animation:none}}[data-motion=reduce] .paper-colors .paper-dot{animation:none}
 
+#shelf .color-filters.has-names{justify-content:flex-start;flex-wrap:wrap;gap:3px}
+#shelf .color-filters.has-names button{flex-direction:row;gap:8px;width:auto;min-width:24px;max-width:100%;padding:0 6px;font-size:13px;border-radius:8px}
+#shelf .color-filters.has-names button[aria-pressed=true]{color:var(--ink);background:var(--soft)}
+.color-filters.has-names span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.label-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px}
+.label-grid label{display:flex;align-items:center;gap:9px;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:11px 12px;min-width:0}
+.label-grid label:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.label-grid .paper-dot{height:13px;width:13px}.label-grid kbd{font-size:12px;color:var(--muted)}
+#pref-body .label-grid input{font-size:14px;padding:4px 0;min-width:0;width:100%;background:transparent;border:0;outline:none;color:var(--ink)}
+.label-editor .aw-foot{margin-top:20px}
 #shelf .desc p:empty{display:none}#shelf .row[data-pid] .desc{grid-template-columns:minmax(0,1fr)}
 #shelf .sub{min-height:48px;margin:20px 0 11px}#shelf .wrap:has(#shelf-batch:not([hidden])) .sub{display:none}#shelf #shelf-batch{margin-top:20px;min-height:48px;margin-bottom:11px;padding-block:4px}#shelf .color-tools button span{line-height:1.1}#shelf .color-tools button{min-height:36px}

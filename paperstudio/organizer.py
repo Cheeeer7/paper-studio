@@ -93,6 +93,33 @@ def _color_masks(c, keys=None):
     return dict(c.execute(query+' GROUP BY pid', (w.enc(keys),) if keys is not None else ()))
 
 
+# Private per-library preference. Do not copy user-entered names to the public
+# collections API or to the global appearance snapshot shared by different libraries.
+_COLOR_NAMES='paperstudio.color-names.1'
+
+
+def _color_names(c, change=None):
+    library=storage.library_id()
+    if change is not None:c.execute('BEGIN IMMEDIATE')
+    row=c.execute('SELECT payload,stamp FROM reading36_prefs WHERE library=? AND name=?',
+                  (library,_COLOR_NAMES)).fetchone()
+    revision=row[1] if row else 0
+    if change is None:
+        names=json.loads(row[0]) if row else ['']*9
+    else:
+        if change.get('library')!=library or change.get('revision')!=revision:
+            raise ValueError('标签已在其他窗口更改，请重新打开设置。')
+        names=change.get('names')
+        if not isinstance(names,list) or len(names)!=9 or not all(
+                isinstance(s,str) and len(s)<=24 and s.isprintable() for s in names):
+            raise ValueError('请输入九个标签名称，每个最多24个字符，可留空。')
+        names=[s.strip() for s in names]
+        revision=max(revision+1,w.stamp())
+        c.execute('INSERT OR REPLACE INTO reading36_prefs VALUES(?,?,?,?)',
+                  (library,_COLOR_NAMES,w.enc(names),revision))
+    return dict(names=names,revision=revision,library=library)
+
+
 def _paint(c,d):
     # Resolve toggles inside the write transaction, not against a possibly stale UI mask.
     raw=d.get('items');slot=d.get('slot')
@@ -120,12 +147,14 @@ def folders(d,human=True):
     if kind_ not in ('files','papers'):raise ValueError('未知资料类别')
     with w.db() as c:
         if op=='color':return _paint(c,d)
-        if op=='colors':return {'colors':_color_masks(c)}
+        if op=='color-names':return _color_names(c)
+        if op=='set-color-names':return _color_names(c,d)
+        if op=='colors':return {'colors':_color_masks(c),'labels':_color_names(c)}
         existing={r['id']:dict(r) for r in c.execute('SELECT * FROM shelves ORDER BY seq,name')}
         if op=='list':
             items=[v for v in existing.values() if human or v['shared']]
             if not human:return dict(items=[dict(id=v['id'],name=v['name'],kind=v['kind']) for v in items])
-            return dict(items=items,colors=_color_masks(c),links=[list(r) for r in c.execute('SELECT folder,item FROM ownership')],positions={r[0]:dict(json.loads(r[1]),time=r[2]) for r in c.execute('SELECT * FROM reading_marker')})
+            return dict(items=items,colors=_color_masks(c),labels=_color_names(c),links=[list(r) for r in c.execute('SELECT folder,item FROM ownership')],positions={r[0]:dict(json.loads(r[1]),time=r[2]) for r in c.execute('SELECT * FROM reading_marker')})
         if op=='position':
             key=d.get('paper');_item(key);anchor=str(d['anchor'])[:160];ratio=max(0,min(1,float(d['percent'])))
             payload=dict(anchor=anchor,percent=ratio,title=str(d.get('title',''))[:100],offset=float(d.get('offset',0)),format='html')

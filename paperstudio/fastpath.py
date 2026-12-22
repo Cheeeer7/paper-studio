@@ -71,7 +71,7 @@ def job_events(d):
         x=jobs.snapshot(preview=preview);return dict(x,versions=keys,reset=True)
     items=[]
     for pid in updated:items.extend(jobs.snapshot(pid,preview=preview)['items'])
-    return dict(items=items,versions=keys,removed=list(set(prev)-keys),limit=jobs.LIMIT,available=jobs.CLI.is_file())
+    return dict(items=items,versions=keys,removed=[pid for pid in prev if pid not in keys],limit=jobs.LIMIT,available=jobs.CLI.is_file())
 
 
 _lock=threading.RLock();_memory=collections.OrderedDict();_stats=collections.defaultdict(lambda:collections.deque(maxlen=200));_mem_cards=None

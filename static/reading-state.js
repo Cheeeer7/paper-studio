@@ -2,7 +2,7 @@
 (()=>{'use strict';
  const explicit=new Set(['ps.layout','ps.motion','ps.fx36','ps.defaultMode','ps.story_map','ps.spread','paper-studio.reading.3','paperstudio.appearance.1']);
  const accepted=key=>explicit.has(key)||/^(ps32\.split\.[a-z0-9._-]{1,72}|ps\.dir\.[0-9a-f]{32}|paperstudio\.deskmode\.[a-z0-9_-]{1,80})$/.test(key);
- const sources=new Map(),positions=new Map(),pending=new Map(),failed=new Map(),prefs=new Map();
+ const sources=new Map(),positions=new Map(),pending=new Map(),failed=new Map(),prefs=new Map(),openTimes=new Map();
  let library='',startup,channel,closing=false,draining=false,lastSaved=0,snapshotTimer,queuedOffline=false;
  function stamp(){return lastSaved=Math.max(Date.now(),lastSaved+1)}
  const keyOf=x=>x.action==='pref'?'pref:'+x.name:[x.kind,x.paper,x.format].join(':');
@@ -26,9 +26,17 @@
  function receive(x){
   if(x.library!==library)return;
   if(x.action==='pref'){prefs.set(x.name,x.value);return}
+  if(x.action==='open'){
+   const key=[x.kind,x.paper,x.source].join(':');
+   if(x.time>(openTimes.get(key)||0))openTimes.set(key,x.time);
+   return
+  }
   if(x.kind!=='paper'||sources.has(x.paper)&&sources.get(x.paper)!==x.source)return;
   let rows=positions.get(x.paper);if(!rows)positions.set(x.paper,rows={});
-  if(x.time>(rows[x.format]?.time||0))rows[x.format]={...x.position,time:x.time,source:x.source,format:x.format}
+  if(x.time>(rows[x.format]?.time||0)){
+   rows[x.format]={...x.position,time:x.time,source:x.source,format:x.format};
+   if(x.format!=='course')window.dispatchEvent(new CustomEvent('paper-position-changed',{detail:x.paper}))
+  }
  }
  function notice(text){window.dispatchEvent(new CustomEvent('reading-save-warning',{detail:text}));const n=document.getElementById('toast');if(n&&!n.textContent){n.textContent=text;n.hidden=false;setTimeout(()=>{if(n.textContent===text){n.textContent='';n.hidden=true}},5000)}}
  function queue(data){
@@ -42,6 +50,7 @@
    if(result.queued){queuedOffline=true;notice('资料盘暂不可用，位置已在本机加密暂存。');return}
    if(result.position)receive({...data,position:result.position,time:result.position.time});
    if(!result.saved)return;
+   if(data.action==='open'){try{channel?.postMessage(data)}catch{}return}
    if(data.action==='pref'||data.kind!=='paper')return;
    try{channel?.postMessage({...data,position:{...data.position,title:''}})}catch{}
   }).catch(e=>{if(pending.get(key)===send)failed.set(key,data);if(!closing)notice('位置尚未写入，将自动重试。');return false});
@@ -58,6 +67,18 @@
   if(row.library)receive(row);return queue(row)
  }
  function get(id,fmt){const row=positions.get(id)?.[fmt];return row&&(!sources.has(id)||sources.get(id)===row.source)?row:null}
+ function lastOpen(item,kind='paper'){
+  if(!item)return 0;
+  const source=kind==='paper'?item.source_sha256||sources.get(item.id):item.sha||item.sha256;
+  return openTimes.get([kind,item.id,source].join(':'))||0
+ }
+ function opened(id,kind='paper',source=''){
+  if(kind==='paper')source=sources.get(id)||source;
+  if(!id||!source)return;
+  const row={action:'open',library,kind,paper:id,source,time:stamp()};
+  receive(row);return queue(row)
+ }
+ addEventListener('studio-doc-opened',({detail:x})=>opened(x.id,x.kind,x.source));
  function pref(name,value){if(arguments.length===1)return prefs.get(name);if(name!=='compare'&&!accepted(name))return;
   if(prefs.get(name)===value)return;prefs.set(name,value);return queue({action:'pref',name,value,library,time:stamp()})}
  function snapshot(){
@@ -72,6 +93,7 @@
   if(startup)return startup;
   return startup=api({action:'list'}).then(async data=>{
    library=data.library;
+   for(const row of data.opened||[])receive({...row,action:'open',library});
    for(const [id,rows] of Object.entries(data.positions||{})){
     const source=Object.values(rows)[0]?.source;if(!sources.has(id))sources.set(id,source);
     for(const [fmt,v] of Object.entries(rows))receive({library,kind:'paper',paper:id,format:fmt,position:v,time:v.time,source:v.source});
@@ -123,7 +145,7 @@
   draining=true;
   try{for(const d of [...failed.values()])queue(d);const r=await api({action:'replay'});queuedOffline=!!r.pending}catch{}finally{draining=false}
  }
- window.ReadingState36={init,bind,get,save,pref,flush,capture,replay,get library(){return library}};
+ window.ReadingState36={init,bind,get,save,opened,lastOpen,pref,flush,capture,replay,get library(){return library}};
  for(const name of ['change','input','pointerup','keyup'])document.addEventListener(name,observe,{passive:true,capture:true});
  addEventListener('storage',e=>{if(e.key&&accepted(e.key))observe()});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)capture();else if(failed.size||queuedOffline)replay()});

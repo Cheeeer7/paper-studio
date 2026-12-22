@@ -27,7 +27,9 @@
 #pref-body .token-wall .tw-tabs [aria-pressed=true]{color:var(--tw-green);background:var(--card);box-shadow:var(--shadow);font-weight:600}
 .token-wall .tw-breakdown>.tw-line{flex-wrap:wrap;row-gap:2px}.token-wall .tw-volume{font-size:16px}
 .token-wall .tw-insight,.token-wall .tw-empty{font-size:13px;line-height:1.7;margin-top:5px}
-.token-wall .tw-parts{margin:14px 0}.token-wall .tw-parts b{font-size:15px}.token-wall .tw-parts small{display:block}
+.token-wall .tw-parts{margin:14px 0;grid-template-columns:repeat(4,minmax(0,1fr))}.token-wall .tw-parts b{font-size:15px}.token-wall .tw-parts small{display:block}
+.token-wall .tw-rate b{color:var(--tw-green)}
+@container (max-width:480px){.token-wall .tw-parts{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}.token-wall .tw-parts>:nth-child(3){padding-left:0;border-inline-start:0}}
 .token-wall .tw-tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 28px;margin:16px 0 18px}
 .token-wall .tw-tables strong{font-size:13px}.token-wall .tw-entry{margin-top:8px;font-size:12px}.token-wall .tw-entry .tw-line span:first-child{min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}.token-wall .tw-entry .tw-line span:last-child{color:var(--muted);flex:none}
 .token-wall .tw-meter{height:4px;margin-top:5px;background:var(--tw-zero);border-radius:3px;overflow:hidden}.token-wall .tw-meter i{display:block;background:var(--tw-three);height:100%;border-radius:inherit}

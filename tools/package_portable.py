@@ -168,6 +168,10 @@ DV_HASHES.update({'paperstudio/svg_runtime/resvg_py.pyd':'9bbd3bf155c211e9370db1
 FILES.extend(DV_HASHES)
 FILES.extend(['paperstudio/'+s+'.py' for s in ('jacket_svg','reading_state','study_review','fastpath','activity')])
 FILES.extend(['static/reading-state.js','static/flow36.js','static/learning.js','static/preferences36.js','static/studio36.css'])
+FILES.extend(['paperstudio/chunks37.py','paperstudio/structure37.py',
+              'paperstudio/evidence37.py','paperstudio/evidence_store37.py',
+              'static/evidence37.js','static/evidence37.css',
+              'static/ask-media.js','static/ask-media.css'])
 FILES.extend(['tools/'+s+'.py' for s in ('check_art36','check_study36','check_persistence36','upgrade_snapshot','check_flow36')])
 secret=re.compile(rb"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{32,}|-----BEGIN (?:OPENSSH |RSA |EC |ENCRYPTED )?PRIVATE KEY-----")
 

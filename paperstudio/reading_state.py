@@ -17,8 +17,11 @@ CREATE TABLE IF NOT EXISTS reading36(
 CREATE TABLE IF NOT EXISTS reading36_prefs(
  library TEXT NOT NULL,name TEXT NOT NULL,payload TEXT NOT NULL,stamp INTEGER NOT NULL,
  PRIMARY KEY(library,name)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS reading36_opened(
+ library TEXT NOT NULL,kind TEXT NOT NULL,item TEXT NOT NULL,source TEXT NOT NULL,stamp INTEGER NOT NULL,
+ PRIMARY KEY(library,kind,item,source)) WITHOUT ROWID;
 '''
-RESTORE_TABLES=[('reading36',7),('reading36_prefs',4)]
+RESTORE_TABLES=[('reading36',7),('reading36_prefs',4),('reading36_opened',5)]
 DOC_FORMAT={'pdf','line','page','block'}
 PREF=re.compile(r'(?:compare|ps\.(?:layout|motion|fx36|defaultMode|story_map|spread)|paper-studio\.reading\.3|paperstudio\.appearance\.1|ps32\.split\.[a-z0-9._-]{1,72}|ps\.dir\.[a-f0-9]{32}|paperstudio\.deskmode\.[a-z0-9_-]{1,80})\Z')
 SHA=re.compile('[a-f0-9]{64}\\Z')
@@ -154,17 +157,30 @@ def _prefs(c):
 
 
 def _list(c):
-    lib=storage.library_id();out={}
+    lib=storage.library_id();out={};opened=[]
+    # Opening is not a cursor write: delayed scroll/close callbacks must never
+    # move an older document above the one the reader deliberately opened.
+    recent={(k,p,s):stamp for k,p,s,stamp in c.execute(
+        'SELECT kind,item,source,stamp FROM reading36_opened WHERE library=?',(lib,))}
     items={r[0] for r in c.execute("SELECT item FROM reading36 WHERE library=? AND kind='paper' UNION SELECT item FROM reading_marker UNION SELECT pid FROM records WHERE k IN ('last','course') AND deleted=0 UNION SELECT id FROM docview_state WHERE kind='paper'",(lib,))}
+    for kind,pid,src in recent:
+        if kind=='paper':items.add(pid)
     for item in items:
         try:source=_origin('paper',item)
         except (ValueError,OSError,KeyError,TypeError):continue
+        stamp=recent.get(('paper',item,source))
+        if stamp:opened.append(dict(kind='paper',paper=item,source=source,time=stamp))
         values={}
         for fmt in ('html','pdf','course'):
             r=_resolve(c,'paper',item,source,fmt)
             if r:values[fmt]=r
         if values:out[item]=values
-    return dict(library=lib,positions=out,prefs=_prefs(c),offline=False)
+    if any(k=='file' for k,_,_ in recent):
+        from .organizer import auxiliaries
+        for doc in auxiliaries():
+            stamp=recent.get(('file',doc['id'],doc['sha']))
+            if stamp:opened.append(dict(kind='file',paper=doc['id'],source=doc['sha'],time=stamp))
+    return dict(library=lib,positions=out,opened=opened,prefs=_prefs(c),offline=False)
 
 
 def _validate(d):
@@ -177,11 +193,14 @@ def _validate(d):
         if k=='compare':_num(v,.25,.75)
         elif not isinstance(v,str) or len(v)>4096:raise ValueError('偏好值过长或格式不符')
         return dict(action='pref',library=lib,name=k,value=v,time=_stamp(d.get('time',w.stamp())))
-    if mode!='save':raise ValueError('未知进度操作')
+    if mode not in ('save','open'):raise ValueError('未知进度操作')
     item=d.get('paper');kind=d.get('kind','paper');source=d.get('source','');fmt=d.get('format')
     if kind=='paper':w.ident(item)
     elif kind not in ('file','entry') or not isinstance(item,str) or not SHA.fullmatch(item):raise ValueError('资料无效')
     if not isinstance(source,str) or not SHA.fullmatch(source):raise ValueError('原件指纹无效')
+    if mode=='open':
+        if kind not in ('paper','file'):raise ValueError('无效书架条目')
+        return dict(action='open',library=lib,paper=item,source=source,kind=kind,time=_stamp(d.get('time',w.stamp())))
     return dict(action='save',library=lib,paper=item,source=source,kind=kind,format=fmt,position=_position(fmt,d['position']),time=_stamp(d.get('time',w.stamp())))
 
 
@@ -193,6 +212,11 @@ def _apply(c,d):
         return {'saved':True}
     pid=d['paper'];src=_origin(d['kind'],pid)
     if d['source']!=src:raise ValueError('原件已更换，未覆盖阅读位置')
+    if d['action']=='open':
+        change=c.execute('''INSERT INTO reading36_opened VALUES(?,?,?,?,?)
+            ON CONFLICT(library,kind,item,source) DO UPDATE SET stamp=excluded.stamp
+            WHERE excluded.stamp>reading36_opened.stamp''',(d['library'],d['kind'],pid,src,d['time']))
+        return dict(saved=bool(change.rowcount))
     loc=_put(c,d['kind'],pid,src,d['format'],d['position'],d['time'])
     return dict(position=loc,saved=loc['time']==d['time'])
 

@@ -10,6 +10,22 @@ def run():
         assert core.DATA==base/'library-test';assert storage.initialize();jobs.startup(recover=True)
         assert not a.handle({})['enabled'] and not f.notes({})['records']
         pid='ice';path=core.LIB/pid;path.mkdir();core.save(path/'ingestion.json',dict(id=pid,sha256='a'*64,page_count=1));core.save(path/'paper.json',dict(id=pid,title='Mountain',title_zh='冰川',overview={},units=[],terms=[],concepts=[]))
+        # A first snapshot succeeds even if subsequent nonempty delta polls fail.
+        with w.db() as c:
+            c.execute('INSERT INTO study_jobs VALUES(?,?,?,?,?,?,?,?,?,?)',(pid,'run','a'*64,'study','running',0,1,'研读第 1 页',w.stamp(),0))
+        def events(versions):return webapp.api('job-events',dict(versions=versions,preview=True))
+        first=events({});assert first['reset'] and first['items'][0]['done']==0
+        steady=events(first['versions']);assert steady['items']==[] and steady['removed']==[]
+        with w.db() as c:
+            c.execute('INSERT INTO study_pages VALUES(?,?,?)',(pid,1,'{}'))
+            c.execute('UPDATE study_jobs SET done=1 WHERE pid=?',(pid,))
+        delta=events(first['versions']);assert delta['items'][0]['done']==1 and delta['removed']==[]
+        with w.db() as c:c.execute('DELETE FROM study_jobs WHERE pid=?',(pid,))
+        removed=events(delta['versions']);assert removed['removed']==[pid] and not removed['items']
+        with w.db() as c:
+            assert c.execute('SELECT data FROM study_pages WHERE pid=? AND n=1',(pid,)).fetchone()[0]=='{}'
+            c.execute('DELETE FROM study_pages WHERE pid=?',(pid,))
+        print('PASS: job delta after first poll, saved page update, removal and checkpoint isolation')
         x=f.notes({});assert f.notes(dict(version=x['version']))['unchanged']
         for i in range(3):w.save_record(dict(paper=pid,kind='note',id=str(i),value=dict(body='NOTE-PRIVATE'+str(i))))
         x=f.notes({'limit':2});assert len(x['records'])==2 and x['next']==2

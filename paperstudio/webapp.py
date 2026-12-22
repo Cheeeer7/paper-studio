@@ -29,7 +29,7 @@ async def asset(req):
         if not path.is_file() or path.resolve()!=path:
             return Response(status_code=404)
         return FileResponse(path,media_type='text/plain; charset=utf-8')
-    if fn not in ('reading-state.js','flow36.js','learning.js','preferences36.js','studio36.css','entries.js','entries.css','home.css','home.js','desk.css','desk.js','pane.css','canopy.svg','glacier.svg',
+    if fn not in ('ask-media.js','ask-media.css','evidence37.js','evidence37.css','reading-state.js','flow36.js','learning.js','preferences36.js','studio36.css','entries.js','entries.css','home.css','home.js','desk.css','desk.js','pane.css','canopy.svg','glacier.svg',
                   'typeset.vendor.js','typeset.js','typeset.css','jobs.css','jobs.js','settings.css','settings.js','imports.css','imports.js','extras.js','extras.css','layout.js','recipe.js','controls.js','controls.css','lab.js','lab.css','manuscript.js','manuscript.css','organizer.js','organizer.css','docview.js','docview.css','teaching.js','teaching.css','atlas.js','atlas.css','atlas.vendor.js','atlas.worker.js','optimize.js','appearance.js','appearance.css','jackets.js','jackets.css','usage.js','usage.css'):return Response(status_code=404)
     return FileResponse(ROOT/'static'/fn,media_type=ASSET_MEDIA[Path(fn).suffix])
 async def view(req):
@@ -47,6 +47,10 @@ async def view(req):
         if secret:
             from .delivery import restrict
             text=restrict(text)
+        elif (p/'source.pdf').is_file():
+            from .evidence_store37 import hosted_html as evidence_html
+            text=evidence_html(text,pid)
+        text=text.replace('</head>','<script defer src="/static/appearance.js"></script></head>',1)
         session={'managed':True,'secret':secret,'records':w.records(pid),'pages':core.read(p/'ingestion.json')['page_count']}
         session.update(reading_state.reader_session(pid))
         session['extensions']=extensions.reader_access(pid)
@@ -113,6 +117,9 @@ def api(op,d):
     if op=='topics':return organizer.topics(d)
     if op=='materials':return {'items':organizer.auxiliaries(str(d.get('q','')))}
     if op=='docview':return docview.handle(d)
+    if op=='evidence37':
+        from .evidence_store37 import reader
+        return reader(pid,d.get('kind','paper'),d.get('raw',False))
     if op=='concept-graph':
         from .atlas import concept
         return concept(d,human=True)
@@ -287,7 +294,8 @@ async def post(req):
     if not isinstance(data,dict):raise ValueError('参数应为JSON对象')
     if storage.stale() and not (op=='storage' and data.get('action','status')=='status'):
         return JSONResponse({'error':'资料目录已更改，请重启本机服务。'},409)
-    if op in ('processing-settings','diagnostics','model-routing','cache','usage','providers','developer','storage','replica','extensions','teaching-rules') and req.headers.get('x-paperstudio-settings')!='desk':
+    settings_only=op in ('processing-settings','diagnostics','model-routing','cache','usage','providers','developer','storage','replica','extensions','teaching-rules') or (op=='folders' and data.get('action')=='set-color-names')
+    if settings_only and req.headers.get('x-paperstudio-settings')!='desk':
         return JSONResponse({'error':'请从工作台设置中操作'},403)
     if op=='export':
         folder(data['paper'])
@@ -301,13 +309,19 @@ async def post(req):
     result=await run_in_threadpool(api,op,data)
     if op in ('notes','catalog','job-events','state','concepts','reading-state'):fastpath.metrics(op,(time.monotonic()-start)*1000)
     return JSONResponse(result)
+async def evidence_image(req):
+    from .evidence_store37 import image
+    try:data=await run_in_threadpool(image,req.path_params['pid'],req.path_params['target'])
+    except FileNotFoundError:return Response(status_code=404)
+    return Response(data,media_type='image/webp',headers={'Cache-Control':'private, max-age=86400'})
+
 async def entry_file(req):
     path,name,_=await run_in_threadpool(entries.file_info,req.path_params['blob'])
     return FileResponse(path,filename=name,media_type='application/octet-stream')
 async def attachment(req):
     with w.GUARD:path,name=imports.attachment(req.path_params['blob'])
     return FileResponse(path,filename=name,media_type='application/octet-stream')
-app=Starlette(routes=[*docview.routes(),Route('/entry-file/{blob}',entry_file),Route('/jacket/{pid}/{fmt}',jacket_image),Route('/api/imports/files/{blob}',attachment),Route('/',home),Route('/desk',desk),Route('/static/{fn}',asset),Route('/library/{pid}/published/{fn:path}',view),Route('/source/{pid}',raw),Route('/page/{pid}/{n:int}',page),Route('/api/v2/{resource:path}',developer.endpoint_v2,methods=['GET','POST']),Route('/api/v1/{resource:path}',developer.endpoint,methods=['GET']),Route('/api/{op}',post,methods=['POST'])])
+app=Starlette(routes=[*docview.routes(),Route('/api/evidence37/image/{pid}/{target}',evidence_image),Route('/entry-file/{blob}',entry_file),Route('/jacket/{pid}/{fmt}',jacket_image),Route('/api/imports/files/{blob}',attachment),Route('/',home),Route('/desk',desk),Route('/static/{fn}',asset),Route('/library/{pid}/published/{fn:path}',view),Route('/source/{pid}',raw),Route('/page/{pid}/{n:int}',page),Route('/api/v2/{resource:path}',developer.endpoint_v2,methods=['GET','POST']),Route('/api/v1/{resource:path}',developer.endpoint,methods=['GET']),Route('/api/{op}',post,methods=['POST'])])
 app.state.lab_key=uuid.uuid4().hex+uuid.uuid4().hex
 app.state.offline=False
 app.state.instance='test'

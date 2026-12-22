@@ -118,7 +118,9 @@ def build_release(pid,results,memory,*,guard=None):
     for page in results:
         n=page['n'];anchors=[]
         d['page_notes'][str(n)]=page['lesson']
-        for row in page['pairs']:
+        provenance=page.get('_evidence37')
+        if provenance is not None and len(provenance)!=len(page['pairs']):raise ValueError('句段证据数量不符')
+        for i,row in enumerate(page['pairs']):
             section=row['section'] or '原文'
             if section!=last:
                 d['sections'].append(dict(id='s'+str(len(d['sections'])),title=section,en=''))
@@ -128,6 +130,10 @@ def build_release(pid,results,memory,*,guard=None):
                                    note=row['explanation'],heading=row['gist']))
             lesson=dict(anchor=anchor,paragraph=f"p{n}-{row['paragraph']}",source_refs=[anchor],context_links=[],
                         **{k:row[k] for k in ('gist','explanation','syntax','depth')})
+            if provenance is not None:
+                trace=provenance[i]
+                d['units'][-1].update(pages=trace['pages'],source_spans=trace['spans'],source_kind=trace['kind'])
+                lesson['paragraph']=row['paragraph']
             if row['relates_previous'] and len(d['units'])>1:lesson['context_links']=[d['units'][-2]['id']]
             d['explanations'].append(lesson)
             for term in row.get('concepts',[]):
@@ -295,7 +301,9 @@ def validate_page(value,page,*,findings=None):
     schema=story_output() if 'story' in data else OUTPUT if 'connections' in data else LEGACY_OUTPUT
     if not Draft202012Validator(schema).is_valid(data): raise ValueError('精读稿格式不完整')
     if not data['memory'].strip() or not data['lesson'].strip() or not data['summary'].strip():raise ValueError('缺少主线或页解')
-    if page['page']==1 and not data['meta']['title_zh'].strip():raise ValueError('缺中文题名')
+    if page['page']==1 and not (page.get('_chunk37') and page.get('part',1)>1) and not data['meta']['title_zh'].strip():raise ValueError('缺中文题名')
+    if page.get('_chunk37') and [(r['en'],r['paragraph'],r['section']) for r in data['pairs']]!=page['_source37']:
+        raise ValueError('原始句段、所属章节或段落已改变')
     if not data['pairs'] and len(page['text'].strip())>50:raise ValueError('本页未返回双语句段')
     if not data['limit'].strip():raise ValueError('缺少适用范围')
     if len(data['memory'])>1400:raise ValueError('上下文摘要超长')

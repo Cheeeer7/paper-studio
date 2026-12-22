@@ -42,6 +42,20 @@ function preview(el,keyboard=false){
  if(keyboard)show();else showTimer=setTimeout(show,350)
 }
 const escRE=s=>s.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&'),norm=s=>s.normalize('NFKC').toLowerCase().replace(/\s+/g,'').replace(/[−–]/g,'-');
+// Personal definitions are an overlay. They never rewrite the published paper,
+// author-provided definitions, or the shared concept cache.
+function personalTerm(id,v){
+ if(!/^manual-[a-f0-9-]{36}$/.test(id)||v?.type!=='definition'||typeof v.name!=='string'||!v.name.trim()||v.name.length>180||
+    typeof v.body!=='string'||!v.body.trim()||v.body.length>4000||typeof v.anchor!=='string'||!by(v.anchor)?.matches(block))return null;
+ const names=[v.name,typeof v.quote==='string'?v.quote.slice(0,180):''].filter(Boolean),keys=names.map(norm);
+ const anchors=entries.filter(x=>{const text=norm(x.textContent);return keys.some(k=>k&&text.includes(k))}).map(x=>x.id);
+ return {id,name:v.name,aliases:names.slice(1).filter(x=>x!==v.name),brief:v.body,origin:'个人补充',manual:true,
+  anchors:[...new Set([v.anchor,...anchors])],sources:[v.anchor],code:typeof v.code==='string'?v.code.slice(0,150):tag(v.anchor)}
+}
+for(const r of PS.all('personal')){
+ const t=personalTerm(r.id,r.value);if(!t||index.has(t.id))continue;
+ terms.push(t);index.set(t.id,t)
+}
 const seen=new Set();
 function decorate(host,k,candidates){
  const rules=[];
@@ -182,6 +196,10 @@ function draw(){
  if(t.en)panel.append(node('div',t.en,'ps-en'));
  if(t.aliases?.length)panel.append(node('small','同一词义的其他表达：'+t.aliases.join('、'),'ps-aliases'));
  panel.append(node('p',t.brief,'ps-brief'));
+ if(t.unlisted||t.manual){
+  panel.append(btn(t.manual?'编辑定义':'补充概念',b=>editDefinition(t,k,b),t.manual?'ps-chip':'primary'));
+  if(t.unlisted&&!SESSION.secret)panel.append(btn('请AI结合本段解释',()=>askTerm(by(k),t.name),'ps-chip'))
+ }
  if(use)panel.append(node('p',use,'ps-use'));
  if(t.example)panel.append(node('h4','结合实例'),node('p',t.example));
  if(t.visual)visual(panel,t);
@@ -221,7 +239,7 @@ function draw(){
   for(const ref of cached.evidence||[]){if(ref.type==='paper'&&cached.source_paper&&cached.source_paper!==PAPER.id){deep.append(node('small','来源论文 · '+tag(ref.id)))}else if(ref.type==='paper'&&by(ref.id)){appendSourcePreview(deep,ref.id,tag(ref.id))}else if(ref.type==='library'&&PS.host&&/^[a-z0-9_-]+$/.test(ref.paper||'')&&/^[A-Za-z0-9_.=-]+$/.test(ref.anchor||'')){const a=node('a',ref.code||tag(ref.anchor));a.href='/library/'+ref.paper+'/published/reader.html#'+ref.anchor;a.target='_blank';a.rel='noopener noreferrer';deep.append(a)}else if(ref.type==='web'&&/^https?:/.test(ref.url||'')){const a=node('a',ref.title||ref.url);a.href=ref.url;a.target='_blank';a.rel='noopener noreferrer';deep.append(a)}}
   panel.append(deep)
  }
- if(!t.phraseDetail&&!SESSION.secret&&PS.host)panel.append(btn(cached?.text?'更新专业详解':'深入解释',b=>deepExplain(t,k,b),'ps-deep-action'));
+ if(!t.phraseDetail&&!SESSION.secret&&PS.host&&!t.unlisted)panel.append(btn(cached?.text?'更新专业详解':'深入解释',b=>deepExplain(t,k,b),'ps-deep-action'));
  const sources=fold('出处与全文用法 · '+t.anchors.length);
  if(rel.length){
   const graph=fold('查看局部关系');
@@ -383,8 +401,42 @@ function searchText(q){by('query').value=q;openFind()}
 function askTerm(x,s){if(SESSION.secret)return;
  if(!panel.hidden)dismiss();
  study.open('ai',x,'请结合所在段落解释「'+s.slice(0,180)+'」，区分本文用法、专业定义和成立条件。');
- const a=many('details',base).find(d=>d.querySelector('[data-do=context]'));if(a)a.open=true;
- base.querySelector('[data-do=context]')?.click()
+ by('question')?.focus({preventScroll:true})
+}
+function editDefinition(t,k,trigger){
+ const current=stack.at(-1),box=node('div','','ps-definition'),name=node('input','','sp-input'),body=node('textarea','','notebox');
+ const old=t.manual?PS.get('personal',t.id,{}):{},x=by(old.anchor||k);
+ name.maxLength=180;name.setAttribute('aria-label','概念名称');name.value=t.name.slice(0,180);
+ body.maxLength=4000;body.setAttribute('aria-label','概念定义');body.placeholder='写下定义、成立条件或本文用法';body.value=old.body||state(t)?.memo||'';
+ const status=node('small');status.setAttribute('role','status');
+ const save=btn('保存概念',async b=>{
+  const title=name.value.trim(),definition=body.value.trim();
+  if(!title||!definition){status.textContent='请填写名称和定义。';(!title?name:body).focus();return}
+  const id=t.manual?t.id:'manual-'+crypto.randomUUID();
+  const value={type:'definition',name:title,body:definition,quote:old.quote||t.name.slice(0,180),anchor:x.id,code:citeCode(x)};
+  const term=personalTerm(id,value);if(!term){status.textContent='找不到原文位置，请重新选择。';return}
+  b.disabled=cancel.disabled=true;
+  try{
+   const result=await PS.commit('personal',id,value);
+   if(!result||result.conflict){status.textContent=result?.conflict?'另一个窗口已修改，请刷新后查看。':'未保存，请重试。';return}
+   // Remove just this definition's own wrappers; never replace the text of a
+   // formula, link, existing published term, or the whole reading paragraph.
+   for(const link of many('main .ps-term[data-term="'+id+'"]')){
+    const p=link.parentNode;link.replaceWith(document.createTextNode(link.textContent));p.normalize()
+   }
+   if(index.has(id))terms[terms.indexOf(index.get(id))]=term;else terms.push(term);
+   index.set(id,term);seen.delete(id+'en');seen.delete(id+'zh');
+   for(const key of term.anchors)for(const host of many('.english,.chinese,th,td',by(key)))decorate(host,key,[term]);
+   const before=rows.findIndex(r=>r.t?.id===id),body=[term.code,...aliases(term),term.brief].join(' ');
+   const row={el:x,body,type:'概念',t:term,normal:norm(body)};
+   if(before<0)rows.push(row);else rows[before]=row;
+   if(stack.at(-1)===current){current.t=term;current.scroll=0;draw()}
+   study.toast('已保存到本篇概念')
+  }catch{status.textContent='未保存，请检查本机存储后重试。'}
+  finally{b.disabled=cancel.disabled=false}
+ },'primary');
+ const cancel=btn('取消',()=>{box.remove();trigger.hidden=false;trigger.focus({preventScroll:true})},'ps-chip');
+ box.append(name,body,save,cancel,status);trigger.hidden=true;trigger.after(box);body.focus({preventScroll:true})
 }
 async function explain(s,x){
  const ts=terms.filter(t=>aliases(t).some(a=>norm(a)===norm(s))&&(!t.scope||t.scope.includes(x.id)));
@@ -393,9 +445,8 @@ async function explain(s,x){
  if(ts.length>1)return push({name:'选择本文义项',list:true,q:s},x,x.id);
  const id='mine-'+Array.from(s.slice(0,48)).map(c=>c.codePointAt(0).toString(36)).join('-');
  const hits=entries.filter(v=>norm(v.textContent).includes(norm(s))).map(v=>v.id);
- push({id,name:s,origin:'本机查找',brief:PS.get('term',id,{})?.memo||'本篇暂未收录这个词的独立定义。可查看下方用法，或写入个人理解。',anchors:hits,sources:[x.id],code:citeCode(x)},x,x.id);
+ push({id,name:s,unlisted:true,origin:'本机查找',brief:'本篇暂未收录这个词的独立定义。',anchors:hits,sources:[x.id],code:citeCode(x)},x,x.id);
  const local=stack.at(-1);
- if(!SESSION.secret)panel.append(btn('请AI结合本段解释',()=>askTerm(x,s),'primary'));
  if(PS.host)try{let matches=await PS.api('search',{q:s,kind:'概念',paper:SESSION.secret?PAPER.id:null,privacy:SESSION.secret?'private':'public',semantic:!SESSION.secret});if(local!==stack.at(-1))return;
  for(const v of matches.items.slice(0,4)){if(v.secret&&!SESSION.secret)continue;const a=node('p',v.caption+' · '+v.content.slice(0,160),'ps-use');panel.append(a)}
  }catch{study.toast('本机索引不可用，保留本篇查找')}

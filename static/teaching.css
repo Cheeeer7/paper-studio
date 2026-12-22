@@ -45,7 +45,8 @@ html.teach-triptych.fold-left .shell#top>.rail,html.teach-triptych.fold-right .s
 
 /* PS_IMAGE_LENS_33 */
 #imageView.ps-lens{--lv-bg:#192024;--lv-ink:#edf3f4;--lv-ring:#86dfce;box-sizing:border-box;position:fixed;inset:0;width:calc(100vw - 36px);height:calc(100dvh - 36px);max-width:none;max-height:none;padding:0;margin:auto;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;color:var(--lv-ink);background:var(--lv-bg);border:1px solid #ffffff2e;border-radius:18px;box-shadow:0 20px 74px #060e1652;outline:none;font:14px/1.5 'Segoe UI Variable Text','Microsoft YaHei UI',sans-serif;color-scheme:dark}
-#imageView.ps-lens[open]{display:flex;flex-direction:column;animation:lens-enter .14s ease-out}#imageView.ps-lens::backdrop{background:#091017a8}
+#imageView.ps-lens[open]{display:flex;flex-direction:column;animation:lens-enter .19s cubic-bezier(.2,.8,.2,1)}#imageView.ps-lens::backdrop{background:#091017a8;animation:lens-shade .17s ease-out}
+#imageView.ps-lens.lens-leaving::backdrop{animation:lens-shade .13s ease-in reverse forwards}
 #imageView.ps-lens *,#imageView.ps-lens *::before,#imageView.ps-lens *::after{box-sizing:border-box}#imageView.ps-lens [hidden]{display:none!important}
 #imageView.ps-lens .lens-head,#imageView.ps-lens .lens-tools{display:flex;align-items:center;flex-shrink:0}#imageView.ps-lens .lens-head{padding:8px 12px 8px 20px;min-height:52px;gap:18px;color:inherit;background:#232c30;border-bottom:1px solid #ffffff14}
 #imageView.ps-lens .lens-title{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;color:inherit;font-weight:550}#imageView.ps-lens .lens-hint{font-size:12px;color:#c1ccd0}
@@ -59,8 +60,28 @@ html.teach-triptych.fold-left .shell#top>.rail,html.teach-triptych.fold-right .s
 #imageView.ps-lens .lens-window{position:absolute;cursor:grab;box-shadow:0 0 0 540px #101d2c7a,inset 0 0 0 1px #103b34;outline:2px solid #16a38b;outline-offset:-2px;background:#8bedd116}#imageView.ps-lens .lens-window:active{cursor:grabbing}
 #imageView.ps-lens .lens-state{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#232c30dd;border-radius:16px;padding:5px 14px;color:#f3f8fa;pointer-events:none;font-size:13px}
 .ps-pdf img,.peek-scroll img,.ps-snippet img,.ps-experiment output img,#report .report-body img,#dv-page.dv-image img,#dv-page .dv-cell img{cursor:zoom-in}
-@keyframes lens-enter{from{opacity:0}to{opacity:1}}@media(max-width:900px){#imageView.ps-lens .lens-hint{display:none}}
+@keyframes lens-enter{from{opacity:0;transform:scale(.982)}to{opacity:1;transform:none}}
+@keyframes lens-shade{from{background:#09101700}to{background:#091017a8}}
+@media(max-width:900px){#imageView.ps-lens .lens-hint{display:none}}
 @media(max-width:650px),(max-height:480px){#imageView.ps-lens{width:100vw;height:100dvh;border:0;border-radius:0}#imageView.ps-lens .lens-head{gap:8px;padding:6px 6px 6px 12px}#imageView.ps-lens .lens-close{margin-left:2px}#imageView.ps-lens .lens-tools{gap:0}#imageView.ps-lens button{height:39px;min-width:34px}#imageView.ps-lens .lens-overview{right:12px;bottom:12px}}
 @media(prefers-reduced-motion:reduce){#imageView.ps-lens[open]{animation:none}}html[data-motion=reduce] #imageView.ps-lens[open]{animation:none}@media print{#imageView.ps-lens[open]{display:none!important}}
 
 #imageView.ps-lens .lens-overview.park-left{left:18px;right:auto}
+#imageView.ps-lens .lens-head{padding-block:9px;min-width:0}
+#imageView.ps-lens .lens-tools{border-radius:13px;background:#ffffff09;box-shadow:inset 0 0 0 1px #ffffff12;padding:2px;gap:2px}
+#imageView.ps-lens .lens-tools button{margin:0;position:static;min-width:38px;height:38px;flex-shrink:0;line-height:1}
+#imageView.ps-lens .lens-tools .lens-scale{min-width:64px;font-variant-numeric:tabular-nums}
+#imageView.ps-lens .lens-tools .lens-close{margin-left:7px;background:#ffffff14}
+#imageView.ps-lens .lens-tools .lens-close:hover{background:#ffffff25}
+#imageView.ps-lens .lens-overview:not([hidden]){animation:lens-enter .14s ease-out}
+#imageView.ps-lens .lens-field:focus-visible{outline:2px solid #86dfce75;outline-offset:-3px}
+@media(max-width:540px){
+ #imageView.ps-lens .lens-head{padding:9px 10px 7px;gap:6px;flex-wrap:wrap;justify-content:center}
+ #imageView.ps-lens .lens-title{flex-basis:100%;text-align:center;font-size:13px}
+ #imageView.ps-lens .lens-tools button{min-width:36px;height:40px;padding-inline:5px}
+ #imageView.ps-lens .lens-tools .lens-close{margin-left:2px}
+ #imageView.ps-lens .lens-tools .lens-scale{min-width:54px}
+}
+@media(max-height:440px){#imageView.ps-lens .lens-head{flex-wrap:nowrap;padding-block:4px}#imageView.ps-lens .lens-title{flex:1}}
+@media(prefers-reduced-motion:reduce){#imageView.ps-lens::backdrop,#imageView.ps-lens *{animation:none!important;transition:none!important}}
+html[data-motion=reduce] #imageView.ps-lens::backdrop,html[data-motion=reduce] #imageView.ps-lens *{animation:none!important;transition:none!important}

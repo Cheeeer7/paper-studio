@@ -1,5 +1,16 @@
 # Changelog · 更新日志
 
+## 3.6.1 R3 · Windows x64
+
+R3是3.6.1的修订包，程序内仍显示3.6.1。安装时选择原程序目录升级，无需重新精读。原版安装包和标签保留。
+
+- 修复任务面板第二次刷新时的类型错误、带课件的HTML导出和书架进度显示；最近阅读改按最后打开时间排序。
+- 支持跨页连续阅读、随文图表与来源定位。改进图片缩放、拖动、侧边网页和主题联动。
+- 问读支持连续追问、拖入或粘贴图片、勾选概念。支持手动补录概念，AI建议的概念关系须确认后才加入，可撤销。
+- 可命名九种颜色标签。Token绿墙按K/M/B简写，用有缓存明细的输入计算命中率。兼容部分Windows TUN虚拟地址，仍校验HTTPS域名与证书。
+
+This revision fixes task refresh, slide-bearing HTML export and shelf progress. It adds continuous reading, linked figures, image questions, follow-up context, editable concepts and reviewed AI links. The installer remains unsigned. The application version is still 3.6.1; the matching source tag is `v3.6.1-r3`.
+
 ## 3.6.1 · 2026-12-18
 
 First public source release, authored by **cheer** with AI assistance. The first public tag is not an import of private development history.

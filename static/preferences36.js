@@ -1,8 +1,10 @@
 'use strict';
 window.Preferences36=(()=>{
- const groups=[['阅读与外观',['appearance','reading']],['论文处理',['process','routing']],['AI与模型',['ai','teaching']],['学习记录',['activity','usage']],['资料与同步',['data','cache','sync']],['系统与扩展',['plugins','dev','diagnostics']]];
+ const groups=[['阅读与外观',['appearance','reading','labels']],['论文处理',['process','routing']],['AI与模型',['ai','teaching']],['学习记录',['activity','usage']],['资料与同步',['data','cache','sync']],['系统与扩展',['plugins','dev','diagnostics']]];
  const words={appearance:'主题 图片 颜色 背景 壁纸 透明度 明暗',reading:'文字 字距 行长 行距 专注 双语 动画 效果 性能 模糊',process:'并行 并发 上限 自动恢复 断点 等待 重试 处理方式 封面 SVG 思维导图',routing:'推理 强度 模型组合 分工 协作 复核 助手 主讲',ai:'模型 服务商 URL Key 密钥 账号 图片 封面 Images SVG 测试',teaching:'AGENTS.md 规则 偏好',activity:'时长 阅读 研读 时间 统计 学习 活动 静读',usage:'用量 Token 统计 绿墙',data:'保密 备份 迁移 位置 文件夹 原件 存储 目录 压缩 对话',cache:'空间 上限 清除 缩略图 离线',sync:'同步 加密 本地副本',plugins:'插件 扩展 Zotero ima',dev:'命令行 CLI API 接口 令牌',diagnostics:'故障 问题 耗时 运行 记录 修复 Codex 快捷键'};
  const glyph={appearance:'M12 3a9 9 0 1 0 0 18c5 0-3-7 4-7C25 14 21 3 12 3Z M7 12h.2M10 8h.2M15 8h.2',reading:'M3 19 9 4l6 15M5 14h8m3-2q5-2 5 1v6m0-4q-5-1-5 2t5 1',process:'M5 5h14m-14 7h14m-14 7h14M8 3v4m8 3v4M9 17v4',routing:'M4 5h6v5H4zM14 14h6v5h-6zM4 14h6v5H4zM7 10v4m3-7h7v7',ai:'m12 3 2.4 6.6 6.6 2.4-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4Z',teaching:'M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14',activity:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 6v6l4 2',usage:'M4 20v-6m5 6V7m6 13V4m5 16v-9',data:'M3 7V5h7l2 2h9v12H3Z',cache:'M3 17h18l-3-11H6L3 17v3h18v-3M7 13h3',sync:'M5 7a8 8 0 0 1 14 2m1-5v6h-6M19 17a8 8 0 0 1-14-2m-1 5v-6h6',plugins:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6m-3-3h6',dev:'M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',diagnostics:'M2 12h5l3-8 4 16 3-8h5'};
+ words.labels='颜色 标签 命名 自定义 名称 快捷键 1–9';
+ glyph.labels='M3 4h9l9 9-8 8-10-10z M8 8a1 1 0 1 0 .01 0';
  groups.at(-1)[1].push('about');
  words.about='关于 源代码 开源 许可 版本 更新 致谢 反馈 GitHub AGPL cheer';
  glyph.about='M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.4';

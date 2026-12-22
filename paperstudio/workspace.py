@@ -173,7 +173,7 @@ def restore(name,apply=False):
                 c.execute('delete from '+t)
                 c.executemany('insert into '+t+' values(?,?,?,?,?,?,?)',src.execute('select pid,k,rid,v,payload,deleted,updated from '+t))
             from . import reading_state,activity
-            for t,columns in [*reading_state.RESTORE_TABLES,*activity.RESTORE_TABLES,('shelves',6),('ownership',2),('reading_marker',3),('paper_colors',4),('entry_edits',4),('entry_links',9),('docview_state',4),('docview_notes',7),('docview_drafts',4)]:
+            for t,columns in [*reading_state.RESTORE_TABLES,*activity.RESTORE_TABLES,('shelves',6),('ownership',2),('reading_marker',3),('paper_colors',4),('concept_links37',4),('entry_edits',4),('entry_links',9),('docview_state',4),('docview_notes',7),('docview_drafts',4)]:
                 if src.execute("select 1 from sqlite_master where type='table' and name=?",(t,)).fetchone():
                     c.execute('delete from '+t);c.executemany('insert into '+t+' values('+','.join('?'*columns)+')',src.execute('select * from '+t))
             c.execute('UPDATE activity_policy36 SET epoch=lower(hex(randomblob(16)))')

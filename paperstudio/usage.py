@@ -26,16 +26,16 @@ _METER = '''CREATE TABLE IF NOT EXISTS token_events (
 ) WITHOUT ROWID'''
 
 
-def _number(*values):
+def _number(*values, default=0):
     for v in values:
         if isinstance(v, str) and re.fullmatch('[0-9]{1,13}', v):
             v = int(v)
         if type(v) is int and 0 <= v <= 10**12:
             return v
-    return 0
+    return default
 
 
-def _counts(raw):
+def _counts(raw, *, cache_detail=False):
     """Use a single final usage block per request, never a running conversation total."""
     if type(raw) is int:
         return 0, 0, 0, 0, _number(raw)
@@ -50,7 +50,8 @@ def _counts(raw):
     inp = _number(raw.get('input_tokens'), raw.get('inputTokens'), raw.get('prompt_tokens'))
     out = _number(raw.get('output_tokens'), raw.get('outputTokens'), raw.get('completion_tokens'))
     cached = _number(raw.get('cached_input_tokens'), raw.get('cachedInputTokens'),
-                     detail('input_tokens_details','cached_tokens'), detail('prompt_tokens_details','cached_tokens'))
+                     detail('input_tokens_details','cached_tokens'), detail('prompt_tokens_details','cached_tokens'),
+                     raw.get('cached_tokens'), default=None)
     reasoning = _number(raw.get('reasoning_output_tokens'), raw.get('reasoningOutputTokens'),
                         detail('output_tokens_details','reasoning_tokens'), detail('completion_tokens_details','reasoning_tokens'))
     amount = _number(raw.get('total_tokens'), raw.get('totalTokens')) or (inp + out)
@@ -58,7 +59,9 @@ def _counts(raw):
     # their total, never infer cache hits or add reasoning a second time.
     if inp + out > amount:
         inp = out = 0
-    return inp, out, min(inp, cached), min(out, reasoning), amount
+    if cached is None or cached > inp:
+        cached = None if cache_detail else 0
+    return inp, out, cached, min(out, reasoning), amount
 
 
 def total(usage_dict):
@@ -86,6 +89,9 @@ def initialize(c=None):
     """Call before changing existing study_jobs counts. A legacy baseline has NO date."""
     with nullcontext(c) if c is not None else w.db() as db:
         db.execute('CREATE TABLE IF NOT EXISTS token_meta (id INTEGER PRIMARY KEY, salt BLOB NOT NULL, since TEXT NOT NULL)')
+        # Older ledgers used 0 for both missing and explicit zero. Keep the
+        # ten-column event format compatible with older installations.
+        db.execute('CREATE TABLE IF NOT EXISTS token_cache_zeros (fingerprint BLOB PRIMARY KEY) WITHOUT ROWID')
         row = db.execute('SELECT salt FROM token_meta WHERE id=1').fetchone()
         if row:return row[0]
         db.execute(_METER)
@@ -109,13 +115,15 @@ def forget(pid, c=None):
     """Purge existing scoped contributions when the owner restricts a document."""
     with nullcontext(c) if c is not None else w.db() as db:
         salt = initialize(db)
-        db.execute('DELETE FROM token_events WHERE scope=?', (_hash(salt,'paper:'+w.ident(pid)),))
+        scope=_hash(salt,'paper:'+w.ident(pid))
+        db.execute('DELETE FROM token_cache_zeros WHERE fingerprint IN (SELECT fingerprint FROM token_events WHERE scope=?)',(scope,))
+        db.execute('DELETE FROM token_events WHERE scope=?', (scope,))
 
 
 def record(purpose, model, usage_dict, *, event_id=None, pid=None, connection=None):
     """Append once; accept native usage or an integer. No token estimates from text length."""
-    values = _counts(usage_dict)
-    if not values[-1]:return 0
+    inp,out,cached,reasoning,amount = _counts(usage_dict,cache_detail=True)
+    if not amount:return 0
     try:
         with nullcontext(connection) if connection is not None else w.db() as db:
             if pid is not None and not _allowed(pid):return 0
@@ -127,8 +135,11 @@ def record(purpose, model, usage_dict, *, event_id=None, pid=None, connection=No
             tag = _ALIASES.get(purpose, purpose)
             if tag not in _TAGS:tag = 'other'
             saved = db.execute('INSERT OR IGNORE INTO token_events VALUES (?,?,?,?,?,?,?,?,?,?)',
-                        (fingerprint, date.today().isoformat(), tag, _model(model), *values, scope))
-            return values[-1] if saved.rowcount else 0
+                        (fingerprint,date.today().isoformat(),tag,_model(model),inp,out,cached or 0,reasoning,amount,scope))
+            if not saved.rowcount:return 0
+            if inp and cached==0:
+                db.execute('INSERT OR IGNORE INTO token_cache_zeros VALUES (?)',(fingerprint,))
+            return amount
     except (ValueError, TypeError, OSError, sqlite3.Error):
         # A failed statistics write must not turn a successful paid response into a retry.
         return 0
@@ -145,7 +156,9 @@ def summary():
         lifetime,legacy = c.execute("SELECT coalesce(sum(total),0),coalesce(sum(total) FILTER(WHERE day=''),0) FROM token_events").fetchone()
         days = [dict(r) for r in c.execute('''SELECT day, count(*) AS calls, sum(total) AS total,
             sum(input_count) AS input, sum(output_count) AS output, sum(cached_count) AS cached,
-            sum(reasoning_count) AS reasoning FROM token_events WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day''', (first,day))]
+            sum(reasoning_count) AS reasoning,
+            sum(CASE WHEN cached_count>0 OR fingerprint IN token_cache_zeros THEN input_count ELSE 0 END) AS cache_input
+            FROM token_events WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day''', (first,day))]
         periods = {}
         for n in (7,30,365):
             start = today-timedelta(days=n-1)
